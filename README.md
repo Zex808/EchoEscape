@@ -14,6 +14,22 @@ Open `index.html` in a browser. That is the whole install. It is one file with n
 
 The Python panel on the end screen needs an internet connection the first time, to fetch the Python runtime (Pyodide, pinned to 0.29.5, standard library only). Everything else works offline, including onboarding, points and rewards.
 
+## Level 2: "Meet 8" (hosted by Jolt)
+
+On the title screen, press **Level 2: Meet 8 with Jolt**. One new idea: a 4th slot worth **8**, so the slots are 8 / 4 / 2 / 1.
+
+- **Setup:** your name + one of 4 avatar glows (Mint, Rainbow, Jolt Blue, Violet). Saved on this device only (`ee_player_v1`), no account, no internet.
+- **Loop:** gate ("In 1000, how much is the 1 worth?" -> 8) -> make 8 -> make 9 -> make 10 -> Kali's checkpoint (a story beat with the gift question, not a test) -> Python reveal `print(int("1010", 2))` = 10, which Echo runs on the end screen.
+- **Pace:** no clock and no lives on screen. Bits auto-slow just before Echo, there is a **SLOW** button, and the drive pauses whenever a panel is up. Wrong catch = soft boing + "Almost! That slot is 0..." with no time, lives or score lost.
+- **Timer:** run 1 is a practice run with no clock at all. From run 2 the run is timed, and the time is shown once, on the end screen.
+- **Juice:** +100 pop, confetti, chime, Echo happy hop, coloured slots that turn green as they fill, Echo's mouth changes with your streak / misses, and a music loop (only with sound on) that speeds up as your streak grows.
+
+### Adding Level 3 and beyond
+
+Levels from 2 on are a **script of beats** (`gate`, `make`, `story`, `finish`) built with `makeBeatLevel()` (section `2b`). To add a level: copy the Level 2 block (`2c`), change `places`, `script`, `questions`, `stories`, `python` and the text, write its hooks object (or reuse Level 2's pattern), and register it in `LEVELS` with `built: true`. No engine edits.
+
+The engine got a one-time set of **plug-in points** so this works: a level can supply its own slot values, hide the clock/lives, show the Slow button, and handle any event (`correct`, `wrong`, `gate`, `story`...) through `hooks`. A level without hooks, like Level 1, takes the original code path, so Level 1 plays exactly as before (`test/features.spec.cjs` is unchanged and still passes).
+
 ## Onboarding, points and rewards
 
 Pressing **Play** (or **Play again**) walks through four quick picks before the race starts: a **subject** (Binary Numbers, or Online Safety - which makes every gate a Kali safety question instead of just the 45s one), an **avatar** (a cosmetic glow colour only - Echo's design never changes), a **course** (Explorer is easier, Trailblazer gives fewer free bits and spawns them faster), and a **mission** (the classic 60-second race, or a shorter 40-second Checkpoint Sprint with gates every 10s). Each pick is a small override of `Level1Rules.config` - see `Game.applyProfile` - so it is still the one built Level 1, just configured differently. Gate questions also get harder across a round: gate 1 asks a concept question, later gates ask you to read or build the actual bits.
@@ -34,7 +50,9 @@ No payments, no real-world redemption, nothing bought with real money - every nu
 | To change | Go to |
 | --- | --- |
 | Round length, points, penalties, questions, the Python lesson | `2. LEVEL 1 RULES` |
-| Which levels exist | `3. LEVELS` (Level 1 is built. Levels 2–5 are placeholders.) |
+| Which levels exist | `3. LEVELS` (Levels 1-2 are built. Levels 3-6 are placeholders.) |
+| Level 2 content (questions, makes, Kali's story, Python) | `2c. LEVEL 2` |
+| The beat-script template every later level uses | `2b. BEAT LEVEL TEMPLATE` |
 | Sounds | `4. SOUND` |
 | The rewards catalogue (cosmetics, power-ups, cost, effect, duration) | `4b. REWARDS CATALOGUE` |
 | Guest points/progress storage and anti-duplicate grants | `4c. PROGRESS` |
@@ -45,6 +63,8 @@ No payments, no real-world redemption, nothing bought with real money - every nu
 | Race speed and per-round session id | `Game` (search `setSpeed` / `applyProfile`) |
 
 ### Tests
+
+`test/level2.spec.cjs` (run with `node test/level2.spec.cjs`) covers Level 2: script order, no-punishment catches, auto-slow, pause on panels, the story beat, the practice-run/timed-run rule, name/avatar saving, and that Level 1 still looks like Level 1.
 
 `test/features.spec.cjs` (Playwright, run with `node test/features.spec.cjs`) covers speed persistence, onboarding progression and config isolation, the gate-question difficulty ramp, reward deduplication/tamper-resistance, and power-up purchase/expiry. It needs no network.
 
