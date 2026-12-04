@@ -92,7 +92,7 @@ async function testLevel2Logic() {
     ok('makes are 8, then 9, then 10', r.made.map((m) => m.decimal).join(',') === '8,9,10', r.made);
     ok('binary is 1000, 1001, 1010', r.made.map((m) => m.binary).join(',') === '1000,1001,1010', r.made);
     ok('Kali story comes after the makes, before finish', r.log.lastIndexOf('numberDone') < r.log.indexOf('story') && r.log.indexOf('story') < r.log.indexOf('finish'));
-    ok('story carries the gift question', r.story && r.story.ask === 'You earned 500 points! What should you do first?');
+    ok('story carries the gift question', r.story && r.story.ask === 'You earned 500 points! A website says you can swap them for a prize. What should you do first?');
     ok('story safe answer is exact', r.story && r.story.reply === 'Ask a grown-up you trust first. That is the safe thing to do.');
     ok('round finishes', r.finished);
     ok('some wrong catches happened in the sim', r.wrongs.length > 0, r.wrongs.length);
@@ -167,7 +167,7 @@ async function testLevel2EndToEnd() {
 
     await page.waitForFunction(() => !document.getElementById('screen-story').hidden, null, { timeout: 90000 });
     ok('Kali story appears after the makes', (await page.evaluate(() => Game.state.made.map((m) => m.decimal).join(','))) === '8,9,10');
-    ok('story shows the gift question', (await page.textContent('#story-lines')).includes('You earned 500 points! What should you do first?'));
+    ok('story shows the gift question', (await page.textContent('#story-lines')).includes('You earned 500 points! A website says you can swap them for a prize. What should you do first?'));
     ok('story is a breather: one answer, no wrong option', (await page.$$('#story-choices button')).length === 1);
     await page.click('#story-choices button');
     ok('Kali replies with the safe answer', (await page.textContent('#story-reply')).includes('Ask a grown-up you trust first. That is the safe thing to do.'));
