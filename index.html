@@ -14,8 +14,11 @@
     MARKUP ............ the screens (title, HUD, gate question, pause, end)
     1. HELPERS ........ tiny shared functions
     2. LEVEL 1 RULES .. the game's logic. No drawing, no buttons. Change rules here.
-    3. LEVELS ......... the level registry. Level 1 is built, 2-5 are placeholders.
-    4. SOUND .......... synth sound effects. Off until the player turns it on.
+    2b. BEAT TEMPLATE . makeBeatLevel(): the shape every level from 2 on is built from.
+    2c. LEVEL 2 ....... "Meet 8" (Jolt): content + hooks only. Copy this for Level 3.
+    3. LEVELS ......... the level registry. Levels 1-2 are built, 3-6 are placeholders.
+    4. SOUND .......... synth sound effects + a music loop. Off until the player turns it on.
+    4e/4f. PLAYER ..... name + run count (local only) and the name + 4-avatar setup screen.
     5. INPUT .......... keyboard + touch. Only says "which lane" and "which key".
     6. PYTHON ......... real Python (Pyodide) running in a background worker.
     7. UI: WORLD ...... the canvas drawing (space, track, bits, Echo).
@@ -257,6 +260,32 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
   .overlay { padding-top: 12px; }
   .end-spacer { flex-basis: 34vh; }
 }
+/* ---------- level plug-in pieces (Level 2+) ----------
+   Only show up when a level asks for them, so Level 1 looks exactly as before. */
+/* Coloured slots: each place value keeps its own colour the whole round, then
+   turns mint green once the bit is caught, so kids watch the number build. */
+.slots.colour .slot[data-place="8"] { --slot: #C08CFF; }
+.slots.colour .slot[data-place="4"] { --slot: #5AB0FF; }
+.slots.colour .slot[data-place="2"] { --slot: #FF8AD8; }
+.slots.colour .slot[data-place="1"] { --slot: #7CF7FF; }
+.slots.colour .slot .place { color: var(--slot, var(--dim)); }
+.slots.colour .slot .bit { width: 44px; border-color: var(--slot, #4c5c55); color: var(--slot, var(--dim)); }
+.slots.colour .slot.next .bit { box-shadow: 0 0 14px var(--slot); }
+.slots.colour .slot.filled .bit { background: var(--mint); border-color: var(--mint); color: #04140c; box-shadow: 0 0 12px rgba(52, 240, 164, 0.6); }
+.btn.slow { font-size: 12px; letter-spacing: 0.04em; }
+.btn.slow[aria-pressed="true"] { background: var(--mint); color: #04140c; }
+#story-lines p { margin: 0 0 8px; font-size: 18px; }
+.name-input {
+  display: block; width: 100%; margin: 4px 0 6px; padding: 10px 12px;
+  font: 800 20px var(--mono); color: var(--ink); background: #050807;
+  border: 2px solid var(--line); border-radius: 12px;
+}
+.name-input:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.pick[aria-pressed="true"] { background: var(--mint); color: #04140c; }
+#end-extra:empty { display: none; }
+#confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 20; }
+#confetti i { position: absolute; top: -14px; width: 9px; height: 14px; border-radius: 2px; animation: fall 2.2s ease-in forwards; }
+@keyframes fall { to { transform: translateY(108vh) rotate(720deg); } }
 /* ---------- players who ask their device for less motion get less motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   #world.shake, .slot.next .bit { animation: none; }
@@ -282,6 +311,7 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
       <div class="pill" id="pill-time"><span class="lbl">TIME</span><b id="hud-time">60</b></div>
       <div class="pill" id="pill-lives" role="img" aria-label="Lives: 3 of 3"><span class="lbl">LIVES</span><span class="lives" id="hud-lives"></span></div>
       <div class="pill"><span class="lbl">SCORE</span><b id="hud-score">0</b></div>
+      <button id="btn-slow" class="btn icon slow" type="button" aria-pressed="false" aria-label="Slow mode is off. Turn slow mode on." hidden>SLOW</button>
       <button id="btn-pause" class="btn icon" type="button" aria-label="Pause"><span class="pause-ico" aria-hidden="true"></span></button>
     </div>
     <div class="hud-main">
@@ -322,6 +352,7 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
         <button id="speed-title-reset" class="btn ghost" type="button">Reset</button>
       </div>
       <button id="btn-play" class="btn primary big" type="button">Play</button>
+      <div id="title-levels"></div>
       <button id="btn-inventory" class="btn ghost" type="button">My rewards</button>
       <p class="note small">Sound is off. The speaker button at the top turns it on.</p>
       <ul id="levels" class="levels" aria-label="Levels"></ul>
@@ -373,6 +404,38 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
     </div>
   </section>
 
+  <!-- Player setup: name + avatar, saved on this device only. Used by Level 2+. -->
+  <section id="screen-player" class="overlay" hidden aria-labelledby="player-h">
+    <div class="card" role="dialog" aria-modal="true" aria-labelledby="player-h">
+      <p class="kicker" id="player-kicker"></p>
+      <h2 id="player-h">Who is racing today?</h2>
+      <p class="note">Your name and avatar stay on this device. No account, no internet.</p>
+      <label for="player-name" class="lbl">YOUR NAME</label>
+      <input id="player-name" class="name-input" type="text" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Racer">
+      <h3>Pick your avatar</h3>
+      <div class="choice-grid" id="player-avatars" role="group" aria-label="Avatars"></div>
+      <button id="player-go" class="btn primary big" type="button">Let's go!</button>
+      <button id="player-back" class="btn ghost" type="button">Back</button>
+    </div>
+  </section>
+
+  <!-- Story beat: a character stops the drive and talks. A breather, not a test. -->
+  <section id="screen-story" class="overlay" hidden>
+    <div class="card" role="dialog" aria-modal="true" aria-labelledby="story-kicker story-h">
+      <div class="q-head">
+        <img id="img-story" class="portrait kali" width="96" height="120" alt="">
+        <div>
+          <p class="kicker" id="story-kicker"></p>
+          <h2 id="story-h"></h2>
+        </div>
+      </div>
+      <div id="story-lines"></div>
+      <div class="choices" id="story-choices"></div>
+      <p id="story-reply" class="feedback" role="status"></p>
+      <button id="story-go" class="btn primary big" type="button" hidden>Keep going</button>
+    </div>
+  </section>
+
   <section id="screen-pause" class="overlay" hidden>
     <div class="card" role="dialog" aria-modal="true" aria-labelledby="pause-h">
       <h2 id="pause-h">Paused</h2>
@@ -390,12 +453,13 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
   <section id="screen-end" class="overlay end" hidden aria-labelledby="end-h">
     <div class="end-spacer" aria-hidden="true"></div>
     <div class="card">
-      <p class="kicker">Level 1 complete</p>
+      <p class="kicker" id="end-kicker">Level 1 complete</p>
       <h2 id="end-h">You reached the gate!</h2>
       <div class="stats">
         <div class="stat"><span class="lbl">SCORE</span><b id="end-score">0</b><small>100 for every right bit</small></div>
         <div class="stat"><span class="lbl">BOLT POINTS</span><b><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" fill="currentColor"/></svg> <span id="end-bolts">0</span></b><small>for finishing. Same for everyone.</small></div>
       </div>
+      <p id="end-extra" class="feedback" role="status"></p>
       <h3>Numbers you built</h3>
       <ul id="end-made" class="made"></ul>
       <p id="end-made-none" class="note" hidden></p>
@@ -405,7 +469,7 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
       <div class="inventory" id="end-rewards"></div>
 
       <h3>Now you code it</h3>
-      <p>This is real Python. Change the <code>101</code>, press Run, and watch Echo run it.</p>
+      <p id="end-code-intro">This is real Python. Change the <code>101</code>, press Run, and watch Echo run it.</p>
       <label for="code" class="sr-only">Python code. Three lines at most.</label>
       <textarea id="code" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
       <div class="row">
@@ -420,6 +484,7 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
       <button id="btn-again" class="btn primary big" type="button">Play again</button>
     </div>
   </section>
+  <div id="confetti" aria-hidden="true"></div>
 </main>
 <noscript><p style="position:fixed;inset:0;margin:0;padding:24px;background:#0c0a09;color:#F4FFF9;font:18px system-ui">Echo's Binary Race needs JavaScript turned on to play.</p></noscript>
 
@@ -709,18 +774,336 @@ const Level1Rules = {
 };
 
 
+/* ===================== 2b. BEAT LEVEL TEMPLATE (Level 2 and every level after) =====================
+   Level 1 is clock-driven (60s, gates every 15s). From Level 2 on, a level is a SCRIPT
+   of beats played in order, with no countdown pushing the kid:
+
+     { type: 'gate',  id }        a question panel. The drive PAUSES while it is up.
+     { type: 'make',  target }    build this number from bits on the track
+     { type: 'story', id }        a character stops the tunnel and talks (breather)
+     { type: 'finish' }           end screen + the Python reveal
+
+   makeBeatLevel(def) turns plain content into a rules object with the SAME shape
+   the engine already drives (newRound / update / stillNeed / gateProgress), so the
+   engine needs nothing new per level. To make Level 3: copy LEVEL 2's def below,
+   change places / script / questions / stories / python, add it to LEVELS.
+
+   Like Level 1's rules this is pure logic: no drawing, no sound, no page access.
+   It returns events; the level's hooks (2c) turn events into juice.             */
+function makeBeatLevel(def) {
+  const PL = def.places;                                       // e.g. [8, 4, 2, 1]
+  const bitsOf = (n) => n.toString(2).padStart(PL.length, '0'); // 9 -> "1001"
+  return {
+    id: def.id,
+    config: { ...def.config },
+    places: PL,
+    hud: def.hud || {},
+    music: !!def.music,
+    text: def.text || {},
+    script: def.script,
+    questions: def.questions || {},
+    stories: def.stories || {},
+    python: def.python,
+    checkPython: (code, out) => Level1Rules.checkPython(code, out),   // same "check it" maths, any length
+
+    newRound() {
+      const first = this.script.find((b) => b.type === 'make');
+      return {
+        score: 0, lives: 0, timeLeft: 0,           // no lives, no clock: kept only so the shared HUD code is happy
+        target: first ? first.target : 0, slots: [], bits: [], made: [],
+        nextId: 1, spawnIn: 0.6, lastLane: -1, dry: 2, celebrate: 0, boost: 0,
+        beat: 0, beatTime: 0, waiting: false, announce: false,
+        streak: 0, bestStreak: 0, almosts: 0, elapsed: 0,
+        gatesPassed: 0, usedQuestions: [], shieldActive: false,
+      };
+    },
+
+    neededBit(s) { return Number(bitsOf(s.target)[s.slots.length]); },
+    stillNeed(s) { return s.target - s.slots.reduce((sum, bit, i) => sum + bit * PL[i], 0); },
+    // The gate on the horizon grows as the kid works through the script.
+    gateProgress(s) { return 0.15 + 0.85 * (s.beat / Math.max(1, this.script.length - 1)); },
+
+    // rawDt = real seconds (ignores the speed slider), used only for the end-of-run time.
+    update(s, dt, echoLane, rawDt) {
+      const beat = this.script[s.beat];
+      if (!beat || s.waiting) return [];            // a panel is open: the drive is paused
+      s.elapsed += rawDt === undefined ? dt : rawDt;
+      s.beatTime += dt;
+      if (beat.type === 'gate' || beat.type === 'story') {
+        if (s.beatTime < (beat.delay || 0)) return [];
+        s.waiting = true; s.bits = [];
+        if (beat.type === 'gate') s.gatesPassed++;
+        return [{ type: beat.type, kind: beat.kind || 'binary', number: s.gatesPassed, beat }];
+      }
+      if (beat.type === 'finish') { s.waiting = true; s.bits = []; return [{ type: 'finish' }]; }
+      return this.updateMake(s, dt, echoLane, beat);
+    },
+
+    // Move to the next beat. Called by update (number finished) or by the hooks
+    // (gate answered / story closed). Wrong or right, the script always moves on.
+    nextBeat(s) {
+      s.beat++; s.beatTime = 0; s.waiting = false; s.bits = [];
+      const b = this.script[s.beat];
+      if (b && b.type === 'make') { s.target = b.target; s.slots = []; s.spawnIn = 0.5; s.dry = 2; s.announce = true; }
+      return b;
+    },
+    answerGate(s) { this.nextBeat(s); },            // no boost, no penalty: the gate just opens
+    storyDone(s) { this.nextBeat(s); },
+
+    updateMake(s, dt, echoLane, beat) {
+      const c = this.config, events = [];
+      if (s.announce) { s.announce = false; events.push({ type: 'target', target: s.target, say: beat.say }); }
+      if (s.celebrate > 0) {                        // hold the finished number on screen a moment
+        s.celebrate -= dt;
+        if (s.celebrate <= 0) {
+          const next = this.nextBeat(s);
+          if (next && next.type === 'make') { s.announce = false; events.push({ type: 'target', target: s.target, say: next.say }); }
+        }
+        return events;
+      }
+      s.spawnIn -= dt;
+      if (s.spawnIn <= 0) { this.spawnBit(s); s.spawnIn = c.spawnEverySeconds; }
+      for (const b of s.bits) {
+        // AUTO-SLOW: as a bit gets close to Echo it slows right down, so the kid
+        // has time to decide "catch it or dodge it" before the choice happens.
+        const slow = b.z >= c.slowFrom && b.z < c.catchFrom ? c.slowFactor : 1;
+        b.z += (dt / c.travelSeconds) * slow;
+      }
+      for (const b of s.bits) {
+        if (b.z >= c.catchFrom && b.z <= c.catchTo && b.lane === echoLane) {
+          b.caught = true;
+          events.push(...this.catchBit(s, b));
+          if (s.celebrate > 0) break;
+        }
+      }
+      s.bits = s.bits.filter((b) => !b.caught && b.z < 1.25);
+      return events;
+    },
+
+    spawnBit(s) {
+      const needed = this.neededBit(s);
+      const helpful = s.dry >= 2 || Math.random() < this.config.neededBitChance;
+      s.dry = helpful ? 0 : s.dry + 1;
+      let lane = rand(3);
+      if (lane === s.lastLane) lane = (lane + 1 + rand(2)) % 3;
+      s.lastLane = lane;
+      s.bits.push({ id: s.nextId++, lane, value: helpful ? needed : 1 - needed, z: 0.02 });
+    },
+
+    catchBit(s, bit) {
+      const c = this.config, slot = s.slots.length, needed = this.neededBit(s), place = PL[slot];
+      if (bit.value === needed) {
+        s.slots.push(bit.value);
+        s.score += c.pointsPerCatch;
+        s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak);
+        const events = [{ type: 'correct', slot, place, value: bit.value, lane: bit.lane, streak: s.streak }];
+        if (s.slots.length === PL.length) {
+          const binary = s.slots.join('');
+          s.made.push({ decimal: s.target, binary });
+          s.celebrate = c.celebrateSeconds; s.bits = [];
+          events.push({ type: 'numberDone', decimal: s.target, binary });
+        }
+        return events;
+      }
+      // NO punishment for learning: no time, no lives, no score lost. Just a soft
+      // bounce and the reason, in kid words.
+      s.streak = 0; s.almosts++;
+      return [{ type: 'wrong', lane: bit.lane, place, needed, hint: this.hintFor(s, place, needed) }];
+    },
+
+    hintFor(s, place, needed) {
+      const need = this.stillNeed(s);
+      if (needed === 1) return `Almost! That slot is 1. You still need ${need}, and ${place} fits.`;
+      if (need === 0) return 'Almost! That slot is 0. Nothing left to add.';
+      return `Almost! That slot is 0. You still need ${need}, and ${place} is too big.`;
+    },
+
+    questionFor(beat) {
+      const q = this.questions[beat.id];
+      return { ...q, choices: shuffle(q.choices) };
+    },
+  };
+}
+
+
+/* ===================== 2c. LEVEL 2: "MEET 8" (hosted by Jolt) =====================
+   CONTENT ONLY. One new idea: a 4th slot worth 8, so the slots are 8 / 4 / 2 / 1.
+   Loop: gate -> make 8 -> make 9 -> make 10 -> Kali story beat -> Python reveal.
+   Pace rules (from the Level 2 brief): slow, drive pauses on every panel, no clock
+   on the first (practice) run, the time only ever appears at the END, no lives,
+   no penalties. Juice instead of difficulty.                                     */
+
+// PENDING BUILDER CALL (Patrick): the gift question wording. Used exactly as given in
+// the brief until it is approved. Change only these two strings.
+const GIFT_QUESTION = 'Someone gives you a gift. Before you open it, what should you do first?';
+const GIFT_SAFE_ANSWER = 'Ask my parents first — that is the safe thing to do.';
+
+const Level2Rules = makeBeatLevel({
+  id: 2,
+  places: [8, 4, 2, 1],
+  hud: { time: false, lives: false, slowButton: true, colourSlots: true },
+  music: true,
+  config: {
+    pointsPerCatch: 100,
+    travelSeconds: 4.6,          // slower than Level 1's 3.4
+    spawnEverySeconds: 2.0,      // fewer bits on screen at once than Level 1's 1.05
+    neededBitChance: 0.7,
+    catchFrom: 0.86, catchTo: 1.0,
+    slowFrom: 0.5, slowFactor: 0.4,   // auto-slow: last stretch before Echo runs at 40% speed
+    celebrateSeconds: 1.6,
+    boltPointsForFinishing: 10,  // flat, same rule as Level 1: only for finishing
+    lives: 0,
+    timed: false,                // set by the hooks: false on the first run, true after
+  },
+  script: [
+    { type: 'gate', id: 'meet8', delay: 1.6 },
+    { type: 'make', target: 8, say: 'Make 8. Only the new 8 slot gets a 1: catch 1, then 0, 0, 0.' },
+    { type: 'make', target: 9, say: 'Now make 9. 9 = 8 + 1. Which slots get a 1?' },
+    { type: 'make', target: 10, say: 'Now make 10. 10 = 8 + 2. Which slots get a 1?' },
+    { type: 'story', id: 'kali', delay: 0.6 },
+    { type: 'finish' },
+  ],
+  questions: {
+    meet8: {
+      prompt: 'In 1000, how much is the 1 worth?',
+      choices: [{ label: '8', correct: true }, { label: '1' }, { label: '1000' }],
+      explain: 'Four slots now: 8, 4, 2, 1. The 1 sits in the 8 slot, so 1000 = 8.',
+      hint: 'Count the slots from the right: 1, 2, 4... and the new one on the far left is 8.',
+      hintBy: 'Jolt', askLabel: 'Ask Jolt for a tip',
+      rightText: 'Yes! The 1 sits in the new 8 slot, so 1000 = 8.',
+      wrongText: 'Almost! The 1 sits in the new 8 slot, so 1000 = 8. Let’s go make it.',
+      goLabel: "Let's make 8!",
+    },
+  },
+  stories: {
+    kali: {
+      speaker: 'Kali', img: 'kali', kicker: "Kali's checkpoint",
+      heading: 'Tunnel stop! Breather time.',
+      lines: [
+        'Hey! I stopped the tunnel so we can catch our breath.',
+        'You just met 8 and made 8, 9 and 10. That is real computer counting.',
+        'Before the last stretch, a quick safety story:',
+      ],
+      ask: GIFT_QUESTION,
+      answer: 'Ask my parents first',
+      reply: GIFT_SAFE_ANSWER,
+      goLabel: 'Thanks, Kali. Keep going!',
+    },
+  },
+  python: {
+    starter: '# Binary becomes a real number\nprint(int("1010", 2))  # = 10',
+    maxLines: 3,
+    filename: 'echo_level2.py',
+    levelLabel: 'Level 2',
+    autoRun: true,               // Echo runs it on the end screen and celebrates
+    explain: 'int("1010", 2) reads 1010 as a base-2 (binary) number: 8 + 0 + 2 + 0 = 10. '
+      + 'print( ) shows the answer. A line that starts with # is a note for people. Python skips it.',
+  },
+  text: {
+    intro: 'Jolt here! New slot today: meet 8. The slots are 8, 4, 2 and 1.',
+    end: {
+      kicker: 'Level 2 complete',
+      heading: 'You met 8!',
+      codeIntro: 'This is real Python. Echo runs it for you. Then change the 1010, press Run, and try your own.',
+      none: 'No full numbers this time, and that is OK. Next run, watch the 8, 4, 2 and 1 slots.',
+    },
+  },
+});
+
+// Level 2's HOOKS: how its events look and sound. The engine calls hooks[event.type]
+// when a level supplies one; otherwise it does what it always did (that is how
+// Level 1 stays exactly as it was). k = { game, level, state, rules, ui, sound, world, progress, player }.
+const Level2Hooks = {
+  // Title button -> name + avatar -> race.
+  entry(k) { PlayerSetup.open({ kicker: 'Level 2 · Meet 8 · hosted by Jolt', onDone: () => k.game.start(2) }); },
+  // Before each round: run 1 is a practice run with no clock. From run 2 the run is timed,
+  // and the time is shown ONCE, on the end screen. Never during play.
+  prepare(k) { k.rules.config.timed = k.player.runs(2) >= 1; },
+  again(k) { k.game.start(2); },
+
+  correct(e, k) {
+    k.sound.play('correct');
+    k.world.addEffect(e.lane, '+' + k.rules.config.pointsPerCatch, '#34F0A4');
+    k.world.burst(e.lane);
+    k.world.hop();
+    k.world.setMood(e.streak >= 2 ? 'happy' : 'normal');
+    k.sound.setTempo(96 + Math.min(e.streak, 6) * 8);     // music speeds up as the streak grows
+    k.ui.coach(`Yes! The ${e.place} slot is ${e.value}.`);
+  },
+  numberDone(e, k) {
+    k.sound.play('done');
+    k.world.burst(1, 40);
+    k.world.setMood('happy');
+    k.ui.coach(`${e.binary} = ${placeSum(e.binary)} = ${e.decimal}. You made ${e.decimal}!`);
+  },
+  target(e, k) { k.ui.coach(e.say || `Now make ${e.target}.`); },
+  wrong(e, k) {
+    k.sound.play('bounce');                                 // soft, not a buzzer
+    k.world.addEffect(e.lane, 'almost!', '#8FB4FF');
+    k.world.hop(0.5);
+    k.world.setMood('oops', 1.2);
+    k.sound.setTempo(96);
+    k.ui.coach(e.hint, 'warn');
+  },
+  gate(e, k) {
+    const s = k.state;
+    k.game.setMode('question');                             // drive pauses while the question is up
+    k.sound.play('gate');
+    k.ui.showQuestion(k.rules.questionFor(e.beat), { kind: 'binary', number: e.number, kicker: "Jolt's gate" }, (correct) => {
+      k.rules.answerGate(s, correct);
+      if (correct) {
+        k.world.burst(1, 30); k.world.setMood('happy');
+        if (k.progress.grant(`gate:${k.game.sessionId}:${e.number}`, 20)) {
+          k.ui.updatePointsLabel();
+          if (k.progress.checkMilestones().length) k.sound.play('reward');
+        }
+      }
+      k.game.setMode('racing');
+    });
+  },
+  story(e, k) {
+    const s = k.state;
+    k.game.setMode('question');                             // a story beat pauses the drive too
+    k.sound.play('gate');
+    k.ui.showStory(k.rules.stories[e.beat.id], () => {
+      k.rules.storyDone(s);
+      k.ui.coach('Kali opens the tunnel. Last stretch to the finish!');
+      k.game.setMode('racing');
+    });
+  },
+  // After the engine shows the end screen: the one clock (from run 2), then Echo
+  // runs the Python reveal and celebrates when Python really prints the answer.
+  afterEnd(s, k) {
+    const timed = !!k.rules.config.timed, secs = Math.max(1, Math.round(s.elapsed));
+    const r = k.player.finishRun(2, secs, timed);
+    const name = k.player.data.name || 'Racer';
+    k.ui.endExtra(timed
+      ? `${name}, you finished in ${secs}s. ` + (r.isBest ? 'That is your best!' : `Your best is ${r.best}s.`)
+      : `Practice run done, ${name}! No clock this time. Play again and Jolt will time you (only shown here, at the end).`);
+    k.world.setMood('happy');
+    k.ui.confetti();
+    k.ui.runPython(k.rules).then((ok) => {
+      if (!ok) return;
+      k.sound.play('yay');
+      k.ui.confetti();                                       // the "Check it" line under the output says why it is 10
+    });
+  },
+};
+
+
 /* ===================== 3. LEVELS =====================
-   The registry. To add Level 2: write a Level2Rules object shaped like Level1Rules
-   (newRound / update / ...), point "rules" at it and set built: true.
-   The game loop, input and UI are shared by every level.
-   Levels 2-5 are placeholders on purpose. Do not build them until Level 1 has been
-   played and kids' feedback is in.                                                  */
+   The registry. A built level needs "rules" (Level1Rules, or makeBeatLevel(...) for
+   Level 2+) and may add "hooks" (see Level2Hooks) to change how its events look and
+   sound. The game loop, input and UI are shared by every level and never change per level.
+   To add Level 3: makeBeatLevel({...new content...}) + a hooks object, then built: true.
+   The old Level 2 "Loop" placeholder moved to 3 when "Meet 8" took slot 2.         */
 const LEVELS = [
   { id: 1, name: "Echo's Binary Race", concept: 'Binary', python: 'print(int("101", 2))', built: true, rules: Level1Rules },
-  { id: 2, name: 'Loop', concept: 'Loops', python: 'for i in range(3): print("Echo says hi")', built: false, rules: null },
-  { id: 3, name: 'Cipher', concept: 'If / else + safety', python: 'if password == "strong": print("Safe")\nelse: print("Try again")', built: false, rules: null },
-  { id: 4, name: 'Echo Beat', concept: 'Lists + music', python: 'beat = [1, 0, 1, 1]', built: false, rules: null },
-  { id: 5, name: 'Hex', concept: 'Hexadecimal', python: 'print(hex(255))', built: false, rules: null },
+  { id: 2, name: 'Meet 8', concept: 'Binary: meet 8', host: 'Jolt', python: 'print(int("1010", 2))', built: true, rules: Level2Rules, hooks: Level2Hooks },
+  { id: 3, name: 'Loop', concept: 'Loops', python: 'for i in range(3): print("Echo says hi")', built: false, rules: null },
+  { id: 4, name: 'Cipher', concept: 'If / else + safety', python: 'if password == "strong": print("Safe")\nelse: print("Try again")', built: false, rules: null },
+  { id: 5, name: 'Echo Beat', concept: 'Lists + music', python: 'beat = [1, 0, 1, 1]', built: false, rules: null },
+  { id: 6, name: 'Hex', concept: 'Hexadecimal', python: 'print(hex(255))', built: false, rules: null },
 ];
 
 
@@ -739,7 +1122,33 @@ const Sound = {
       this.ctx.resume();
       this.play('toggle');
     }
+    this.syncMusic();
     return this.on;
+  },
+
+  // --- simple music loop (used by levels that set music: true; Level 1 does not) ---
+  // Plays only while the speaker is ON *and* a level wants it, so it can never autoplay.
+  // Tempo rises with the kid's streak (Level2Hooks.correct) and drops back on a miss.
+  music: { wanted: false, timer: null, bpm: 96, step: 0, next: 0 },
+  setMusic(wanted) { this.music.wanted = !!wanted; this.syncMusic(); },
+  setTempo(bpm) { this.music.bpm = clamp(bpm, 80, 150); },
+  syncMusic() {
+    const m = this.music, play = this.on && !!this.ctx && m.wanted;
+    if (play && !m.timer) {
+      m.next = this.ctx.currentTime + 0.05; m.step = 0;
+      m.timer = setInterval(() => this.scheduleMusic(), 50);   // look-ahead scheduler: steady even if a frame drops
+    } else if (!play && m.timer) { clearInterval(m.timer); m.timer = null; }
+  },
+  scheduleMusic() {
+    const m = this.music, now = this.ctx.currentTime;
+    const arp = [523, 659, 784, 659, 587, 698, 880, 698];        // C-E-G-E, D-F-A-F: bright and calm
+    const bass = [131, 131, 147, 147];
+    while (m.next < now + 0.15) {
+      const at = Math.max(0, m.next - now);
+      this.tone(arp[m.step % 8], at, 0.13, 'triangle', 0.03);
+      if (m.step % 2 === 0) this.tone(bass[(m.step / 2) % 4], at, 0.24, 'sine', 0.045);
+      m.step++; m.next += 60 / m.bpm / 2;                         // eighth notes
+    }
   },
   // One beep: frequency in Hz, start delay and length in seconds.
   tone(freq, at, dur, type = 'sine', vol = 0.12, slideTo = 0) {
@@ -767,6 +1176,8 @@ const Sound = {
       case 'finish': n(523, 0, 0.12); n(659, 0.12, 0.12); n(784, 0.24, 0.12); n(1047, 0.36, 0.4); break;
       case 'shield': n(220, 0, 0.1, 'square', 0.08); n(440, 0.08, 0.12, 'square', 0.06); break;
       case 'reward': n(988, 0, 0.1); n(1318, 0.09, 0.18); break;
+      case 'bounce': n(440, 0, 0.14, 'sine', 0.07, 330); break;                          // Level 2 "almost": a soft boing
+      case 'yay': n(784, 0, 0.1); n(988, 0.1, 0.1); n(1175, 0.2, 0.1); n(1568, 0.3, 0.35); break;
     }
   },
 };
@@ -780,6 +1191,8 @@ const Sound = {
 const REWARDS = {
   trim_mint: { kind: 'cosmetic', name: 'Mint Echo', cost: 0, earn: 'The default look.', effect: "Echo's usual green glow.", duration: null },
   trim_rainbow: { kind: 'cosmetic', name: 'Rainbow Echo', cost: 0, earn: 'Pick it at onboarding - free today.', effect: "Cycles the ECHO glow through colour. Cosmetic only, Echo's shape never changes.", duration: null },
+  trim_blue: { kind: 'cosmetic', name: 'Jolt Blue Echo', cost: 0, earn: 'Pick it in player setup - free.', effect: "Recolors the ECHO glow blue. Cosmetic only.", duration: null },
+  trim_violet: { kind: 'cosmetic', name: 'Violet Echo', cost: 0, earn: 'Pick it in player setup - free.', effect: "Recolors the ECHO glow violet. Cosmetic only.", duration: null },
   trim_gold: { kind: 'cosmetic', name: 'Gold Echo', cost: 150, earn: 'Unlocks automatically at 150 total points.', effect: "Recolors the ECHO glow gold.", duration: null },
   powerup_shield: { kind: 'powerup', name: 'Shield', cost: 60, earn: 'Buy for 60 points.', effect: 'Your next wrong catch costs no life and no time.', duration: '1 use, then it is gone' },
   powerup_rush: { kind: 'powerup', name: 'Rush', cost: 80, earn: 'Buy for 80 points.', effect: '+15% race speed, stacked on top of your speed setting.', duration: '20 seconds of racing' },
@@ -944,6 +1357,91 @@ const Onboard = {
 };
 
 
+/* ===================== 4e. PLAYER (name + runs, this device only) =====================
+   No account, no internet. Separate key from ee_progress_v1 so Level 1's points
+   storage is untouched. runs[levelId] counts finished runs (run 1 = practice, no clock);
+   best[levelId] is the fastest TIMED run in seconds.                                 */
+const Player = {
+  KEY: 'ee_player_v1',
+  data: null,
+  // Names are shown with textContent only (never as HTML). This just tidies them:
+  // no control characters, no leading/trailing spaces, 14 characters max.
+  clean(name) { return String(name || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 14); },
+  load() {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch { d = null; }
+    if (!d || typeof d !== 'object') d = {};
+    const counts = (o) => {             // keep only sane whole numbers, drop anything tampered
+      const out = {};
+      if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (Number.isFinite(v) && v >= 0) out[k] = Math.floor(v);
+      return out;
+    };
+    this.data = { name: this.clean(d.name), runs: counts(d.runs), best: counts(d.best) };
+    return this.data;
+  },
+  save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); } catch {} },
+  setName(name) { this.data.name = this.clean(name); this.save(); },
+  runs(levelId) { return this.data.runs[levelId] || 0; },
+  finishRun(levelId, seconds, timed) {
+    this.data.runs[levelId] = this.runs(levelId) + 1;
+    const old = this.data.best[levelId];
+    const isBest = !!timed && (old === undefined || seconds < old);
+    if (isBest) this.data.best[levelId] = seconds;
+    this.save();
+    return { run: this.data.runs[levelId], best: this.data.best[levelId], isBest };
+  },
+};
+
+/* ===================== 4f. PLAYER SETUP (name + 4-avatar picker) =====================
+   Shared by every level that wants it (Level 1 keeps its own onboarding). Avatars
+   are cosmetic glow colours only: Echo's locked design never changes.               */
+const PlayerSetup = {
+  avatars: [
+    { id: 'trim_mint', label: 'Mint', icon: '\u{1F7E2}' },
+    { id: 'trim_rainbow', label: 'Rainbow', icon: '\u{1F308}' },
+    { id: 'trim_blue', label: 'Jolt Blue', icon: '\u{1F535}' },
+    { id: 'trim_violet', label: 'Violet', icon: '\u{1F7E3}' },
+  ],
+  chosen: 'trim_mint', onDone: null, wired: false,
+  open({ kicker, onDone }) {
+    this.onDone = onDone;
+    if (!this.wired) {
+      this.wired = true;
+      $('player-go').addEventListener('click', () => this.submit());
+      $('player-back').addEventListener('click', () => { UI.hide('screen-player'); UI.show('screen-title'); });
+      $('player-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') this.submit(); });
+    }
+    $('player-kicker').textContent = kicker || '';
+    $('player-name').value = Player.data.name;
+    this.chosen = this.avatars.some((a) => a.id === Progress.data.avatar) ? Progress.data.avatar : 'trim_mint';
+    this.render();
+    UI.hide('screen-title'); UI.show('screen-player');
+    $('screen-player').scrollTop = 0;
+    $('player-name').focus();
+  },
+  render() {
+    const grid = $('player-avatars'); grid.textContent = '';
+    for (const a of this.avatars) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn pick'; b.dataset.id = a.id;
+      b.setAttribute('aria-pressed', String(a.id === this.chosen));
+      const ico = document.createElement('span'); ico.className = 'pick-ico'; ico.setAttribute('aria-hidden', 'true'); ico.textContent = a.icon;
+      const label = document.createElement('span'); label.textContent = a.label;
+      b.append(ico, label);
+      b.addEventListener('click', () => { this.chosen = a.id; World.setTrim(a.id); this.render(); grid.querySelector(`[data-id="${a.id}"]`).focus(); });
+      grid.append(b);
+    }
+  },
+  submit() {
+    Player.setName($('player-name').value);
+    Progress.unlockFree(this.chosen);
+    Progress.data.avatar = this.chosen; Progress.save();
+    World.setTrim(this.chosen);
+    UI.hide('screen-player');
+    if (this.onDone) this.onDone();
+  },
+};
+
+
 /* ===================== 5. INPUT =====================
    Turns keys and touches into two simple things: "which lane does the player want"
    and "a key the game cares about was pressed". It knows nothing about rules or drawing. */
@@ -952,7 +1450,7 @@ const Input = {
   steering: false,  // the game loop switches this on only while racing
   init({ canvas, laneAt, onPause, onNumber }) {
     window.addEventListener('keydown', (e) => {
-      if (e.target instanceof HTMLTextAreaElement) return;      // typing Python: leave the keys alone
+      if (e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLInputElement && e.target.type === 'text')) return;   // typing Python or a name: leave the keys alone
       const k = e.key;
       if (k === 'p' || k === 'P' || k === 'Escape') { onPause(); return; }
       if (k >= '1' && k <= '3') onNumber(Number(k));            // 1/2/3 pick a gate answer
@@ -1079,11 +1577,27 @@ const World = {
     this.t = 0; this.scroll = 0; this.echoLane = 1; this.effects = [];
     this.cam = { zoom: 0.9, dim: 0.4 };
     this.trim = 'trim_mint';
+    // Juice used by Level 2+. Level 1 never calls these, so its Echo looks the same.
+    this.mood = 'normal'; this.moodT = 0;   // 'normal' | 'happy' | 'oops' -> Echo's mouth
+    this.hopT = 0; this.hopPower = 1;       // a short happy bounce
+    this.confetti = [];
     this.resize();
     window.addEventListener('resize', () => this.resize());
   },
 
   setTrim(id) { this.trim = id; },
+  // Echo's face. seconds > 0 = go back to normal after that long.
+  setMood(mood, seconds = 0) { this.mood = mood; this.moodT = seconds; },
+  hop(power = 1) { if (!REDUCED_MOTION) { this.hopT = 0.42; this.hopPower = power; } },
+  // A little shower of confetti from a lane, at Echo's row.
+  burst(lane, count = 18) {
+    if (REDUCED_MOTION) return;
+    const p = this.project(lane, 0.95), colours = ['#34F0A4', '#C08CFF', '#5AB0FF', '#FF8AD8', '#7CF7FF', '#FFE066'];
+    for (let i = 0; i < count; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = 160 + Math.random() * 220;
+      this.confetti.push({ x: p.x, y: p.y - this.g.spacing * 0.6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, c: pick(colours), r: Math.random() * 6 });
+    }
+  },
 
   resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);   // sharp on phones without melting them
@@ -1204,10 +1718,12 @@ const World = {
     const showEcho = view.mode !== 'title' && view.mode !== 'ended';
     const scale = g.spacing / 125;
     const echoX = this.project(this.echoLane, 1).x;
-    const bob = racing && !REDUCED_MOTION ? Math.sin(this.t * 11) * 2.2 : 0;
+    if (this.moodT > 0) { this.moodT -= dt; if (this.moodT <= 0) this.mood = 'normal'; }
+    let bob = racing && !REDUCED_MOTION ? Math.sin(this.t * 11) * 2.2 : 0;
+    if (this.hopT > 0) { this.hopT = Math.max(0, this.hopT - dt); bob -= Math.sin((1 - this.hopT / 0.42) * Math.PI) * 26 * this.hopPower; }
     const bits = view.bits.slice().sort((a, b) => a.z - b.z);          // far bits first
     for (const b of bits) if (b.z < 0.93) this.drawBit(ctx, b);
-    if (showEcho) this.drawEcho(ctx, echoX, g.ey, scale, { bob, lean, run: racing, armsUp: false });
+    if (showEcho) this.drawEcho(ctx, echoX, g.ey, scale, { bob, lean, run: racing, armsUp: false, mood: this.mood });
     for (const b of bits) if (b.z >= 0.93) this.drawBit(ctx, b);       // bits that slid past are in front
     this.drawEffects(ctx, dt);
     ctx.restore();
@@ -1218,7 +1734,7 @@ const World = {
     if (view.mode === 'ended') {
       const s = Math.min(scale, (H * 0.24) / 175);
       const jump = REDUCED_MOTION ? 0 : -Math.abs(Math.sin(this.t * 3.2)) * 34 * s;
-      this.drawEcho(ctx, g.vx, H * 0.3, s, { bob: jump, lean: 0, run: false, armsUp: true });
+      this.drawEcho(ctx, g.vx, H * 0.3, s, { bob: jump, lean: 0, run: false, armsUp: true, mood: this.mood });
     }
   },
 
@@ -1343,6 +1859,13 @@ const World = {
     }
     ctx.globalAlpha = 1;
     this.effects = this.effects.filter((f) => f.age < 0.9);
+    for (const c of this.confetti) {
+      c.age += dt; c.vy += 520 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.r += dt * 8;
+      ctx.save(); ctx.globalAlpha = clamp(1.2 - c.age, 0, 1);
+      ctx.translate(c.x, c.y); ctx.rotate(c.r); ctx.fillStyle = c.c; ctx.fillRect(-3, -5, 6, 10);
+      ctx.restore();
+    }
+    this.confetti = this.confetti.filter((c) => c.age < 1.2);
   },
 
   // Echo, drawn in code from the locked design (01_Echo_hero.png.webp): gunmetal head,
@@ -1400,8 +1923,9 @@ const World = {
     // ECHO glow. Cosmetic trim only: the Rainbow and Gold avatars just recolor this,
     // nothing about Echo's locked silhouette ever changes.
     ctx.save();
+    const TRIM_GLOW = { trim_gold: '#E8C547', trim_blue: '#5AB0FF', trim_violet: '#C08CFF' };
     const glow = this.trim === 'trim_rainbow' ? `hsl(${REDUCED_MOTION ? 150 : (this.t * 70) % 360},95%,55%)`
-      : this.trim === 'trim_gold' ? '#E8C547' : '#00FF88';
+      : TRIM_GLOW[this.trim] || '#00FF88';
     ctx.shadowColor = glow; ctx.shadowBlur = 9 * s;
     ctx.fillStyle = glow; ctx.font = `900 21px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('ECHO', 0, -29);
@@ -1446,9 +1970,16 @@ const World = {
       ctx.restore();
       ctx.strokeStyle = '#98a0a9'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(ex, ey, 14, 0, 7); ctx.stroke();
     }
-    // smile
+    // mouth: the original smile, unless a level set a mood (Level 2: streak / "almost")
     ctx.strokeStyle = '#14171a'; ctx.lineWidth = 2.6;
-    ctx.beginPath(); ctx.moveTo(-14, -91); ctx.quadraticCurveTo(0, -80, 14, -91); ctx.stroke();
+    if (o.mood === 'happy') {          // big open grin
+      ctx.beginPath(); ctx.moveTo(-17, -93); ctx.quadraticCurveTo(0, -72, 17, -93); ctx.closePath();
+      ctx.fillStyle = '#14171a'; ctx.fill();
+    } else if (o.mood === 'oops') {    // small round "oh!"
+      ctx.beginPath(); ctx.ellipse(0, -88, 4.5, 5.5, 0, 0, 7); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.moveTo(-14, -91); ctx.quadraticCurveTo(0, -80, 14, -91); ctx.stroke();
+    }
 
     // beanie
     ctx.beginPath(); ctx.moveTo(-41, -124); ctx.bezierCurveTo(-41, -170, 41, -170, 41, -124); ctx.closePath();
@@ -1480,15 +2011,10 @@ const UI = {
   numberKey: null,  // set while a question is open: lets keys 1/2/3 pick an answer
 
   init(assets) {
+    this.assets = assets;
     $('img-echo').src = assets.echo;
     $('img-kali').src = assets.kali;
-    const slots = $('hud-slots');
-    for (const place of PLACES) {
-      const slot = document.createElement('div'); slot.className = 'slot';
-      const worth = document.createElement('span'); worth.className = 'place'; worth.textContent = place;
-      const bit = document.createElement('span'); bit.className = 'bit';
-      slot.append(worth, bit); slots.append(slot);
-    }
+    this.buildSlots(PLACES, false);
     // The level list comes straight from the LEVELS registry.
     for (const level of LEVELS) {
       const li = document.createElement('li');
@@ -1499,6 +2025,98 @@ const UI = {
     $('q-ask').addEventListener('click', () => { $('q-hint').hidden = false; });
     $('py-ask').addEventListener('click', () => { $('py-explain').hidden = !$('py-explain').hidden; });
     $('title-sync-note').textContent = 'A real account and cross-device sync would need a backend to check in with.';
+  },
+
+  // The bit slots, built from the level's place values: [4,2,1] for Level 1,
+  // [8,4,2,1] for Level 2. colour = each place keeps its own colour (Level 2+).
+  buildSlots(places, colour) {
+    const slots = $('hud-slots'); slots.textContent = '';
+    slots.classList.toggle('colour', !!colour);
+    for (const place of places) {
+      const slot = document.createElement('div'); slot.className = 'slot'; slot.dataset.place = place;
+      const worth = document.createElement('span'); worth.className = 'place'; worth.textContent = place;
+      const bit = document.createElement('span'); bit.className = 'bit';
+      slot.append(worth, bit); slots.append(slot);
+    }
+  },
+
+  // Gets the shared screens ready for a level. Anything a level does not ask for
+  // falls back to exactly what Level 1 always had.
+  setupLevel(level) {
+    const rules = level.rules, hud = rules.hud || {};
+    this.buildSlots(rules.places || PLACES, !!hud.colourSlots);
+    $('pill-time').hidden = hud.time === false;
+    $('pill-lives').hidden = hud.lives === false;
+    $('btn-slow').hidden = !hud.slowButton;
+    this.setSlow(false);
+    const code = $('code');
+    if (code.dataset.level !== String(level.id)) {     // only reset the code box when the level changes
+      code.value = rules.python.starter; code.dataset.level = String(level.id);
+      $('py-out').textContent = 'Press Run to see what Python prints.'; $('py-out').className = '';
+      $('py-check').textContent = '';
+    }
+    $('end-extra').textContent = '';
+  },
+
+  setSlow(on) {
+    const b = $('btn-slow');
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', on ? 'Slow mode is on. Turn slow mode off.' : 'Slow mode is off. Turn slow mode on.');
+  },
+
+  // A line under the end-screen heading (Level 2: the one clock, from run 2).
+  endExtra(text) { $('end-extra').textContent = text; },
+
+  // Confetti over the panels (the canvas has its own for the track).
+  confetti() {
+    if (REDUCED_MOTION) return;
+    const box = $('confetti'), colours = ['#34F0A4', '#C08CFF', '#5AB0FF', '#FF8AD8', '#7CF7FF', '#FFE066'];
+    for (let i = 0; i < 46; i++) {
+      const bit = document.createElement('i');
+      bit.style.left = (Math.random() * 100).toFixed(1) + '%';
+      bit.style.background = pick(colours);
+      bit.style.animationDelay = (Math.random() * 0.5).toFixed(2) + 's';
+      bit.style.animationDuration = (1.6 + Math.random() * 1.2).toFixed(2) + 's';
+      box.append(bit);
+    }
+    setTimeout(() => { box.textContent = ''; }, 3400);
+  },
+
+  // A story beat: a character talks, the drive is paused. If the story has an "ask",
+  // the kid taps the one safe answer and the character replies. Nothing to get wrong.
+  showStory(story, onDone) {
+    $('img-story').src = this.assets[story.img] || '';
+    $('img-story').alt = story.speaker || '';
+    $('story-kicker').textContent = story.kicker || story.speaker || '';
+    $('story-h').textContent = story.heading || '';
+    const lines = $('story-lines'); lines.textContent = '';
+    for (const text of story.lines || []) { const p = document.createElement('p'); p.textContent = text; lines.append(p); }
+    const box = $('story-choices'); box.textContent = '';
+    const reply = $('story-reply'); reply.textContent = '';
+    const go = $('story-go'); go.textContent = story.goLabel || 'Keep going'; go.hidden = true;
+    const finish = () => { this.numberKey = null; this.hide('screen-story'); $('hud').classList.remove('quiet'); onDone(); };
+    go.onclick = finish;
+    let first = go;
+    if (story.ask) {
+      const ask = document.createElement('p'); ask.className = 'says'; ask.textContent = `${story.speaker} asks: ${story.ask}`; lines.append(ask);
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn choice';
+      const key = document.createElement('span'); key.className = 'key'; key.textContent = '1'; key.setAttribute('aria-hidden', 'true');
+      const label = document.createElement('span'); label.textContent = story.answer;
+      b.append(key, label);
+      const answer = () => {
+        if (b.disabled) return;
+        b.disabled = true; b.classList.add('right');
+        reply.className = 'feedback'; reply.textContent = `${story.speaker}: ${story.reply}`;
+        go.hidden = false; go.focus();
+      };
+      b.addEventListener('click', answer);
+      this.numberKey = (n) => { if (n === 1) answer(); };
+      box.append(b); first = b;
+    } else go.hidden = false;
+    $('hud').classList.add('quiet');
+    this.show('screen-story');
+    $('screen-story').scrollTop = 0;
+    first.focus();
   },
 
   show(id) { $(id).hidden = false; },
@@ -1548,7 +2166,7 @@ const UI = {
         slot.className = 'slot' + (filled ? ' filled' : i === s.slots.length ? ' next' : '');
         slot.lastChild.textContent = filled ? s.slots[i] : '?';
       });
-      const spoken = PLACES.map((p, i) => `${p} slot: ${i < s.slots.length ? s.slots[i] : 'empty'}`).join(', ');
+      const spoken = (rules.places || PLACES).map((p, i) => `${p} slot: ${i < s.slots.length ? s.slots[i] : 'empty'}`).join(', ');
       $('hud-slots').setAttribute('aria-label', `Bit slots. ${spoken}`);
     }
   },
@@ -1558,10 +2176,12 @@ const UI = {
   showQuestion(q, gate, onDone) {
     const isKali = gate.kind === 'kali';
     $('img-kali').hidden = !isKali;
-    $('q-kicker').textContent = isKali ? "Kali's safety checkpoint" : `Gate ${gate.number}`;
+    $('q-kicker').textContent = gate.kicker || (isKali ? "Kali's safety checkpoint" : `Gate ${gate.number}`);
     $('q-prompt').textContent = q.prompt;
-    $('q-hint').textContent = 'Echo says: ' + q.hint; $('q-hint').hidden = true;
+    $('q-hint').textContent = (q.hintBy || 'Echo') + ' says: ' + q.hint; $('q-hint').hidden = true;
+    $('q-ask').textContent = q.askLabel || 'Ask Echo for a tip';
     $('q-ask').hidden = false;
+    $('q-go').textContent = q.goLabel || 'The gate is open. Go!';
     $('q-feedback').textContent = ''; $('q-go').hidden = true;
     const box = $('q-choices'); box.textContent = '';
     let answered = false, wasCorrect = false;
@@ -1579,7 +2199,7 @@ const UI = {
       $('q-ask').hidden = true; $('q-hint').hidden = true;
       const fb = $('q-feedback');
       fb.className = wasCorrect ? 'feedback' : 'feedback warn';
-      fb.textContent = wasCorrect ? `Yes! ${q.explain} Speed boost!` : `Good try! ${q.explain} The gate opens anyway.`;
+      fb.textContent = wasCorrect ? (q.rightText || `Yes! ${q.explain} Speed boost!`) : (q.wrongText || `Good try! ${q.explain} The gate opens anyway.`);
       $('q-go').hidden = false; $('q-go').focus();
     };
     const buttons = q.choices.map((choice, i) => {
@@ -1600,7 +2220,11 @@ const UI = {
   },
 
   showEnd(s, level, justUnlocked) {
-    const rules = level.rules;
+    const rules = level.rules, t = (rules.text && rules.text.end) || {};
+    if (!this.endDefaults) this.endDefaults = { kicker: $('end-kicker').textContent, heading: $('end-h').textContent, intro: $('end-code-intro').innerHTML };
+    $('end-kicker').textContent = t.kicker || this.endDefaults.kicker;
+    $('end-h').textContent = t.heading || this.endDefaults.heading;
+    if (t.codeIntro) $('end-code-intro').textContent = t.codeIntro; else $('end-code-intro').innerHTML = this.endDefaults.intro;   // default is the page's own static text
     $('end-score').textContent = s.score;
     $('end-bolts').textContent = rules.config.boltPointsForFinishing;
     // Decimal <-> binary summary of what they built (each number once).
@@ -1613,7 +2237,7 @@ const UI = {
     }
     const none = $('end-made-none');
     none.hidden = seen.size > 0;
-    none.textContent = 'No full numbers this time, and that is OK. Next race, watch the 4, 2 and 1 slots.';
+    none.textContent = t.none || 'No full numbers this time, and that is OK. Next race, watch the 4, 2 and 1 slots.';
     $('py-explain').textContent = 'Echo says: ' + rules.python.explain;
     $('end-rewards-note').textContent = `You now have ${Progress.data.points} points, saved as a guest on this device.`
       + ((justUnlocked && justUnlocked.length) ? ' New: ' + justUnlocked.map((id) => REWARDS[id].name).join(', ') + '!' : '');
@@ -1684,8 +2308,8 @@ const UI = {
     const say = (text, warn) => { out.textContent = text; out.className = warn ? 'warn' : ''; };
     check.textContent = '';
     const lines = code.split('\n').filter((line) => line.trim() !== '');
-    if (!lines.length) { say('Type some Python first.', true); return; }
-    if (lines.length > rules.python.maxLines) { say(`Keep it to ${rules.python.maxLines} lines. That is the Level 1 rule!`, true); return; }
+    if (!lines.length) { say('Type some Python first.', true); return false; }
+    if (lines.length > rules.python.maxLines) { say(`Keep it to ${rules.python.maxLines} lines. That is the ${rules.python.levelLabel || 'Level 1'} rule!`, true); return false; }
     button.disabled = true;
     say(Py.state === 'ready' ? 'Running...' : 'Waiting for Python to finish loading...');
     const r = await Py.run(code);
@@ -1696,7 +2320,8 @@ const UI = {
       say([...r.out, 'Python says: ' + r.error].join('\n'), true);
       check.textContent = 'Check the spelling, quotes and brackets, then run it again. Nothing is broken.';
     } else if (!r.out.length) say('Python ran it, but nothing was printed. Use print( ) to show an answer.', true);
-    else { say(r.out.join('\n')); check.textContent = rules.checkPython(code, r.out); }
+    else { say(r.out.join('\n')); check.textContent = rules.checkPython(code, r.out); return true; }
+    return false;
   },
 
   // "You save it": download the code as a real .py file.
@@ -1726,11 +2351,14 @@ const Game = {
   level: null, state: null, lastTime: 0,
   speed: DEFAULT_SPEED,     // 0.5 - 1.5, persisted. Multiplies dt, so it is frame-rate independent by construction.
   avatarTrim: 'trim_mint', sessionId: null,
+  slow: false,              // the HUD Slow button (only levels that ask for it show it)
+  SLOW_FACTOR: 0.6,
 
   boot(assets) {
     UI.init(assets);
     World.init($('world'));
     Progress.load();
+    Player.load();
     this.speed = loadSpeed();
     World.setTrim(Progress.data.avatar);
     Input.init({
@@ -1740,10 +2368,24 @@ const Game = {
       onNumber: (n) => { if (this.mode === 'question' && UI.numberKey) UI.numberKey(n); },
     });
     const first = LEVELS.find((level) => level.built);
-    $('code').value = first.rules.python.starter;
+    $('code').value = first.rules.python.starter; $('code').dataset.level = String(first.id);
     $('py-out').textContent = 'Press Run to see what Python prints.';
     $('btn-play').addEventListener('click', () => Onboard.start());
-    $('btn-again').addEventListener('click', () => Onboard.start());     // "Play again": choose fresh, then a fresh round
+    // "Play again": Level 1 re-runs its onboarding (as always); a level with an "again" hook decides for itself.
+    $('btn-again').addEventListener('click', () => {
+      const hooks = this.level && this.level.hooks;
+      if (hooks && hooks.again) hooks.again(this.hookContext()); else Onboard.start();
+    });
+    // Every built level after Level 1 that has an entry hook gets its own Play button.
+    for (const level of LEVELS) {
+      if (!level.built || !level.hooks || !level.hooks.entry) continue;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn big'; b.id = `btn-level-${level.id}`;
+      b.style.marginTop = '10px';
+      b.textContent = `Level ${level.id}: ${level.name}` + (level.host ? ` with ${level.host}` : '');
+      b.addEventListener('click', () => level.hooks.entry(this.hookContext(level)));
+      $('title-levels').append(b);
+    }
+    $('btn-slow').addEventListener('click', () => { this.slow = !this.slow; UI.setSlow(this.slow); });
     $('btn-pause').addEventListener('click', () => this.pause());
     $('btn-resume').addEventListener('click', () => this.resume());
     $('btn-sound').addEventListener('click', () => UI.setSound(Sound.toggle()));
@@ -1776,7 +2418,16 @@ const Game = {
     UI.syncSpeedControls(this.speed);
   },
 
-  setMode(mode) { this.mode = mode; Input.steering = mode === 'racing'; },
+  setMode(mode) {
+    this.mode = mode; Input.steering = mode === 'racing';
+    // Music only for levels that want it, only while playing. Level 1 has none.
+    Sound.setMusic(!!(this.level && this.level.rules.music) && (mode === 'racing' || mode === 'question'));
+  },
+
+  // Everything a level's hooks may use. Hooks get this instead of reaching for globals.
+  hookContext(level = this.level) {
+    return { game: this, level, state: this.state, rules: level && level.rules, ui: UI, sound: Sound, world: World, progress: Progress, player: Player };
+  },
 
   // Turns an onboarding choice set into Level1Rules.config overrides, always
   // starting from the frozen defaults so an earlier mission's settings can't stick.
@@ -1801,14 +2452,22 @@ const Game = {
     const level = LEVELS.find((l) => l.id === levelId);
     if (!level || !level.built) return;            // placeholder levels cannot be started
     this.level = level;
+    const hooks = level.hooks || {}, hud = level.rules.hud || {};
+    if (hooks.prepare) hooks.prepare(this.hookContext(level));
     this.state = level.rules.newRound();
     this.sessionId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${rand(1e9)}`;
-    if (Progress.hasActive('powerup_clock')) { this.state.timeLeft += 5; Progress.consume('powerup_clock'); }
+    // Extra Time only means something on a level with a clock: a clockless level leaves it for later.
+    if (hud.time !== false && Progress.hasActive('powerup_clock')) { this.state.timeLeft += 5; Progress.consume('powerup_clock'); }
     Input.lane = 1;
+    this.slow = false;
     UI.shown = {};
-    UI.hide('screen-title'); UI.hide('screen-end'); UI.hide('screen-pause'); UI.hide('screen-onboard'); UI.show('hud');
+    UI.setupLevel(level);
+    World.setMood('normal');
+    Sound.setTempo(96);
+    UI.hide('screen-title'); UI.hide('screen-end'); UI.hide('screen-pause'); UI.hide('screen-onboard');
+    UI.hide('screen-player'); UI.hide('screen-story'); UI.show('hud');
     UI.updateHud(this.state, level.rules);
-    UI.coach(`Make ${this.state.target}. The slots are worth 4, 2 and 1.`);
+    UI.coach(level.rules.text && level.rules.text.intro ? level.rules.text.intro : `Make ${this.state.target}. The slots are worth 4, 2 and 1.`);
     this.setMode('racing');
     document.activeElement.blur();   // so Space or Enter cannot press a hidden or stray button mid-race
   },
@@ -1821,12 +2480,15 @@ const Game = {
     this.lastTime = time;
     // Race speed (and a Rush power-up on top of it) scales simulated time, not just
     // drawing, so slower really is slower: the same bit takes longer to arrive.
-    const speedMul = this.speed * (Progress.hasActive('powerup_rush') ? 1.15 : 1);
+    const speedMul = this.speed * (Progress.hasActive('powerup_rush') ? 1.15 : 1) * (this.slow ? this.SLOW_FACTOR : 1);
     const dt = rawDt * speedMul;
     if (this.mode === 'racing') {
       if (this.state) this.state.shieldActive = Progress.hasActive('powerup_shield');
       Progress.tick(rawDt);     // power-up countdowns run in real seconds, not race-speed seconds
-      for (const event of this.level.rules.update(this.state, dt, Input.lane)) this.handle(event);
+      for (const event of this.level.rules.update(this.state, dt, Input.lane, rawDt)) {
+        this.handle(event);
+        if (this.mode !== 'racing') break;      // a panel opened: the rest waits until the drive resumes
+      }
       UI.updateHud(this.state, this.level.rules);
     }
     const s = this.state;
@@ -1841,6 +2503,10 @@ const Game = {
   // React to one thing the rules said just happened.
   handle(e) {
     const s = this.state, rules = this.level.rules;
+    // Plug-in point: a level with its own hook for this event handles it itself.
+    // Level 1 has no hooks, so it always takes the original path below.
+    const hooks = this.level.hooks;
+    if (hooks && typeof hooks[e.type] === 'function') { hooks[e.type](e, this.hookContext()); return; }
     switch (e.type) {
       case 'correct':
         Sound.play('correct');
@@ -1890,6 +2556,7 @@ const Game = {
         const justUnlocked = Progress.checkMilestones();
         UI.updatePointsLabel();
         UI.showEnd(s, this.level, justUnlocked);
+        if (hooks && hooks.afterEnd) hooks.afterEnd(s, this.hookContext());
         break;
       }
     }
