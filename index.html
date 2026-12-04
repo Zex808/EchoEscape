@@ -933,10 +933,12 @@ function makeBeatLevel(def) {
    on the first (practice) run, the time only ever appears at the END, no lives,
    no penalties. Juice instead of difficulty.                                     */
 
-// PENDING BUILDER CALL (Patrick): the gift question wording. Used exactly as given in
-// the brief until it is approved. Change only these two strings.
-const GIFT_QUESTION = 'Someone gives you a gift. Before you open it, what should you do first?';
-const GIFT_SAFE_ANSWER = 'Ask my parents first — that is the safe thing to do.';
+// PENDING BUILDER CALL (Patrick): DRAFT of the reworded gift question ("You get $5 as
+// a gift..."), written by the builder for ages 7-10. Not approved yet.
+// To change it, edit only these three strings.
+const GIFT_QUESTION = 'You get $5 as a gift. What should you do first?';
+const GIFT_ANSWER = 'Tell my parents first';
+const GIFT_SAFE_ANSWER = 'Tell my parents first. That is the safe thing to do.';
 
 const Level2Rules = makeBeatLevel({
   id: 2,
@@ -985,7 +987,7 @@ const Level2Rules = makeBeatLevel({
         'Before the last stretch, a quick safety story:',
       ],
       ask: GIFT_QUESTION,
-      answer: 'Ask my parents first',
+      answer: GIFT_ANSWER,
       reply: GIFT_SAFE_ANSWER,
       goLabel: 'Thanks, Kali. Keep going!',
     },
