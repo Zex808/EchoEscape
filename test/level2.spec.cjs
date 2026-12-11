@@ -116,23 +116,26 @@ async function testAutoSlow() {
 }
 
 async function testLevel2EndToEnd() {
-  console.log('Level 2 in the browser: name + avatar, pause on panels, story, Python reveal, timer from run 2');
+  console.log('Level 2 in the browser: name + racer, pause on panels, story, Python reveal, timer from run 2');
   await withPage(async (page) => {
     ok('title has a Level 2 button', await page.isVisible('#btn-level-2'));
     await page.click('#btn-level-2');
     await page.waitForSelector('#screen-player:not([hidden])');
     const avatars = await page.$$eval('#player-avatars button', (bs) => bs.map((b) => b.dataset.id));
-    ok('player setup offers 4 avatars', avatars.length === 4, avatars);
+    ok('player setup offers 5 racers', avatars.length === 5, avatars);
+    ok('racers are Echo, Kali, Bit, Pixel, Null', avatars.join(',') === 'echo,kali,bit,pixel,null', avatars);
+    ok('Null starts locked (no level finished yet)', await page.$eval('#player-avatars button[data-id="null"]', (b) => b.disabled));
     await page.fill('#player-name', '   Sam the Very Long Name  ');
-    await page.click('#player-avatars button[data-id="trim_violet"]');
+    await page.click('#player-avatars button[data-id="kali"]');
     // Speed the content up for the test only; the order and rules stay the same.
     await page.evaluate(() => Object.assign(Level2Rules.config, { travelSeconds: 0.9, spawnEverySeconds: 0.45, celebrateSeconds: 0.3, slowFactor: 0.6 }));
     await page.evaluate(() => Game.setSpeed(1.5));
     await page.click('#player-go');
     await page.waitForFunction(() => Game.mode === 'racing');
     const setup = await page.evaluate(() => ({
-      name: Player.data.name, avatar: Progress.data.avatar, trim: World.trim,
+      name: Player.data.name, character: Player.data.character, worldCharacter: World.character,
       saved: JSON.parse(localStorage.getItem('ee_player_v1')).name,
+      savedCharacter: JSON.parse(localStorage.getItem('ee_player_v1')).character,
       slots: [...document.querySelectorAll('#hud-slots .slot .place')].map((e) => e.textContent).join(','),
       colour: document.getElementById('hud-slots').classList.contains('colour'),
       timeHidden: document.getElementById('pill-time').hidden, livesHidden: document.getElementById('pill-lives').hidden,
@@ -140,7 +143,7 @@ async function testLevel2EndToEnd() {
     }));
     ok('name is trimmed and capped at 14 chars', setup.name === 'Sam the Ver', setup.name);   // input maxlength cuts first, then trim
     ok('name is saved locally', setup.saved === setup.name);
-    ok('avatar pick is saved and applied', setup.avatar === 'trim_violet' && setup.trim === 'trim_violet', setup);
+    ok('racer pick is saved and applied', setup.character === 'kali' && setup.worldCharacter === 'kali' && setup.savedCharacter === 'kali', setup);
     ok('4 slots: 8,4,2,1', setup.slots === '8,4,2,1', setup.slots);
     ok('slots are colour-coded', setup.colour);
     ok('no TIME and no LIVES on screen', setup.timeHidden && setup.livesHidden);
