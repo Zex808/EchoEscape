@@ -50,7 +50,8 @@ No payments, no real-world redemption, nothing bought with real money - every nu
 | To change | Go to |
 | --- | --- |
 | Round length, points, penalties, questions, the Python lesson | `2. LEVEL 1 RULES` |
-| Which levels exist | `3. LEVELS` (Levels 1-2 are built. Levels 3-6 are placeholders.) |
+| Which levels exist | `3. LEVELS` (Levels 1-5 are built: Echo's Binary Race, Meet 8, Meet 16, Meet 32, Spell a letter.) |
+| Levels 3-5 content (gates, makes, Kali, Python) | `2d. LEVELS 3-5` |
 | Level 2 content (questions, makes, Kali's story, Python) | `2c. LEVEL 2` |
 | The beat-script template every later level uses | `2b. BEAT LEVEL TEMPLATE` |
 | Sounds | `4. SOUND` |
