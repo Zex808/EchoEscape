@@ -18,7 +18,7 @@ The Python panel on the end screen needs an internet connection the first time, 
 
 On the title screen, press **Level 2: Meet 8 with Jolt**. One new idea: a 4th slot worth **8**, so the slots are 8 / 4 / 2 / 1.
 
-- **Setup:** your name + one of 4 avatar glows (Mint, Rainbow, Jolt Blue, Violet). Saved on this device only (`ee_player_v1`), no account, no internet.
+- **Setup:** your name + one of 5 racers (Echo, Kali, Bit, Pixel - Null unlocks once every level has a finished run). Saved on this device only (`ee_player_v1`), no account, no internet.
 - **Loop:** gate ("In 1000, how much is the 1 worth?" -> 8) -> make 8 -> make 9 -> make 10 -> Kali's checkpoint (a story beat with the gift question, not a test) -> Python reveal `print(int("1010", 2))` = 10, which Echo runs on the end screen.
 - **Pace:** no clock and no lives on screen. Bits auto-slow just before Echo, there is a **SLOW** button, and the drive pauses whenever a panel is up. Wrong catch = soft boing + "Almost! That slot is 0..." with no time, lives or score lost.
 - **Timer:** run 1 is a practice run with no clock at all. From run 2 the run is timed, and the time is shown once, on the end screen.
@@ -30,6 +30,16 @@ Levels from 2 on are a **script of beats** (`gate`, `make`, `story`, `finish`) b
 
 The engine got a one-time set of **plug-in points** so this works: a level can supply its own slot values, hide the clock/lives, show the Slow button, and handle any event (`correct`, `wrong`, `gate`, `story`...) through `hooks`. A level without hooks, like Level 1, takes the original code path, so Level 1 plays exactly as before (`test/features.spec.cjs` is unchanged and still passes).
 
+## Racer picker and save/load
+
+Level 2+ opens with "Who is racing today?": a name and a pick from 5 racers - **Echo**, **Kali**, **Bit** and **Pixel** start unlocked; **Null** (the glitch challenger) unlocks once `Player.allLevelsComplete()` is true, i.e. every built level has at least one finished run - never a points total, so nothing turns into a grind. The pick is purely cosmetic: it only changes which shape `World.drawRacer` draws (`drawKaliRacer` / `drawBitRacer` / `drawPixelRacer` / `drawNullRacer` in `7. UI: WORLD`), never a level's rules. Level 1 always races as Echo; it never calls `World.setCharacter`.
+
+Everything is **one local save slot** (`ee_player_v1` + `ee_progress_v1`, no account, no internet, no in-app purchases). Autosave is not a separate system to opt into - every points grant, finished run, and name/racer change already calls `.save()` the instant it happens, so progress can't be lost between those points. On top of that:
+- a **Save game** button on the title screen writes both keys again and shows a "Saved!" confirmation, for a kid who wants to press something on purpose
+- a **welcome-back screen** appears once, right after `Progress.load()`/`Player.load()`, only when a save is already on the device (a name, a run, or points > 0) - **Continue** goes straight to the title with everything already loaded, **Start a new game** (behind a confirm) clears both keys and resets to a clean profile
+
+A second save slot (so a device can hold two kids' profiles) is a natural next step, left for later on purpose - see `4g. SAVE/LOAD`.
+
 ## Onboarding, points and rewards
 
 Pressing **Play** (or **Play again**) walks through four quick picks before the race starts: a **subject** (Binary Numbers, or Online Safety - which makes every gate a Kali safety question instead of just the 45s one), an **avatar** (a cosmetic glow colour only - Echo's design never changes), a **course** (Explorer is easier, Trailblazer gives fewer free bits and spawns them faster), and a **mission** (the classic 60-second race, or a shorter 40-second Checkpoint Sprint with gates every 10s). Each pick is a small override of `Level1Rules.config` - see `Game.applyProfile` - so it is still the one built Level 1, just configured differently. Gate questions also get harder across a round: gate 1 asks a concept question, later gates ask you to read or build the actual bits.
@@ -39,7 +49,7 @@ Right answers at gates and finishing a race earn points. Points and unlocks are 
   - loading progress rejects negative or non-numeric points
   - this stops accidental or naive tampering, not a determined user editing `localStorage` by hand in devtools - only a real server can fully close that, which is the point above
 
-**Rewards** (see the `REWARDS` table and the "My rewards" button): two cosmetic Echo glow colours (Mint is default, Rainbow is free at onboarding, Gold unlocks automatically at 150 points - none change Echo's locked design), and three power-ups bought with points from the rewards screen: **Shield** (60 pts, absorbs your next wrong catch, one use), **Rush** (80 pts, +15% race speed for 20 real seconds, stacks on top of your speed slider), **Extra Time** (50 pts, +5 seconds the moment your next race starts, one use).
+**Rewards** (see the `REWARDS` table and the "My rewards" button): cosmetic Echo glow colours (Mint, Jolt Blue and Violet are free for everyone from the start; Rainbow is free at onboarding; Gold unlocks automatically at 150 points - none change Echo's locked design, and they are independent of the racer picker above), and three power-ups bought with points from the rewards screen: **Shield** (60 pts, absorbs your next wrong catch, one use), **Rush** (80 pts, +15% race speed for 20 real seconds, stacks on top of your speed slider), **Extra Time** (50 pts, +5 seconds the moment your next race starts, one use).
 
 No payments, no real-world redemption, nothing bought with real money - every number above is just points earned in-game.
 
@@ -58,14 +68,21 @@ No payments, no real-world redemption, nothing bought with real money - every nu
 | The rewards catalogue (cosmetics, power-ups, cost, effect, duration) | `4b. REWARDS CATALOGUE` |
 | Guest points/progress storage and anti-duplicate grants | `4c. PROGRESS` |
 | The subject/avatar/course/mission onboarding flow | `4d. ONBOARDING` |
+| Name, run counts, chosen racer | `4e. PLAYER` |
+| The 5-racer picker screen, and Null's unlock check | `4f. PLAYER SETUP` |
+| The one save slot: autosave, the Save button, the welcome-back screen | `4g. SAVE / LOAD` (inside `Game`) |
 | Controls | `5. INPUT` |
-| How the world, track and Echo are drawn | `7. UI: WORLD` |
+| How the world, track and racer are drawn (`drawEcho`, `drawKaliRacer`, `drawBitRacer`, `drawPixelRacer`, `drawNullRacer`) | `7. UI: WORLD` |
 | Panels and HUD | `8. UI: SCREENS`, plus `STYLES` and `MARKUP` |
 | Race speed and per-round session id | `Game` (search `setSpeed` / `applyProfile`) |
 
 ### Tests
 
-`test/level2.spec.cjs` (run with `node test/level2.spec.cjs`) covers Level 2: script order, no-punishment catches, auto-slow, pause on panels, the story beat, the practice-run/timed-run rule, name/avatar saving, and that Level 1 still looks like Level 1.
+`test/level2.spec.cjs` (run with `node test/level2.spec.cjs`) covers Level 2: script order, no-punishment catches, auto-slow, pause on panels, the story beat, the practice-run/timed-run rule, name/racer saving, and that Level 1 still looks like Level 1.
+
+`test/levels345.spec.cjs` covers Levels 3-5 (Meet 16, Meet 32, Spell a letter): rules simulation, the Python check-it line, and 360px phone layout for each.
+
+`test/saveload.spec.cjs` (Playwright, run with `node test/saveload.spec.cjs`) covers the save/load system and the racer picker: no welcome-back screen for a brand-new player, the welcome-back screen's summary/Continue/Start-a-new-game (confirm accepted and declined) for a returning one, the manual Save button, autosave with no button pressed, the 5 racers offered with Null locked/unlocked by `allLevelsComplete()` (not points), a racer choice surviving a reload, 360px layout for both new screens, and that Level 1 always races as Echo regardless of the saved pick.
 
 `test/features.spec.cjs` (Playwright, run with `node test/features.spec.cjs`) covers speed persistence, onboarding progression and config isolation, the gate-question difficulty ramp, reward deduplication/tamper-resistance, and power-up purchase/expiry. It needs no network.
 
@@ -76,3 +93,4 @@ Rules that are not up for change: no game over, every gate opens whatever the an
 - `MASTER_PROMPT_EchoEscape_Level1.md` — the full build spec.
 - `00_RUNDOWN_FINAL.txt`, `01_GRAPHICS_OUTLINE_LOCKED.txt`, `02_FABLE_PROMPT_FINAL.txt`, `STYLE_GUIDE_Echo.txt` — the team's plan.
 - `01_Echo_hero.png.webp`, `02_Background_track.png.webp`, `03_Kali_final.webp` — locked art. The Echo and Kali pictures inside the game are crops of these, embedded in `index.html`.
+- Bit, Pixel and Null's portraits (used on the racer picker) are crops of the reference images supplied with the avatar-pick + save/load prompt, embedded in `index.html` the same way as Echo and Kali's.
