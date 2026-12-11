@@ -15,8 +15,9 @@
     1. HELPERS ........ tiny shared functions
     2. LEVEL 1 RULES .. the game's logic. No drawing, no buttons. Change rules here.
     2b. BEAT TEMPLATE . makeBeatLevel(): the shape every level from 2 on is built from.
-    2c. LEVEL 2 ....... "Meet 8" (Jolt): content + hooks only. Copy this for Level 3.
-    3. LEVELS ......... the level registry. Levels 1-2 are built, 3-6 are placeholders.
+    2c. LEVEL 2 ....... "Meet 8" (Jolt): content + hooks only. The pattern for every level after.
+    2d. LEVELS 3-5 ..... "Meet 16", "Meet 32", "Spell a letter": content + hooks, built on 2c's pattern.
+    3. LEVELS ......... the level registry. Levels 1-5 are built.
     4. SOUND .......... synth sound effects + a music loop. Off until the player turns it on.
     4e/4f. PLAYER ..... name + run count (local only) and the name + 4-avatar setup screen.
     5. INPUT .......... keyboard + touch. Only says "which lane" and "which key".
@@ -268,6 +269,16 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
 .slots.colour .slot[data-place="4"] { --slot: #5AB0FF; }
 .slots.colour .slot[data-place="2"] { --slot: #FF8AD8; }
 .slots.colour .slot[data-place="1"] { --slot: #7CF7FF; }
+/* Levels 3-5 add 16 / 32 / 64. Warm colours, so none of them look like mint (= filled). */
+.slots.colour .slot[data-place="16"] { --slot: #FFD166; }
+.slots.colour .slot[data-place="32"] { --slot: #FF9F43; }
+.slots.colour .slot[data-place="64"] { --slot: #FF6B6B; }
+/* Phones only: a row of 6 or 7 slots (Levels 4-5) would run off a 360px screen at 44px a
+   slot, so the boxes shrink a little. Rows of 4-5 slots (Levels 2-3) keep their size. */
+@media (max-width: 420px) {
+  .slots.colour:has(.slot:nth-child(6)) { gap: 4px; }
+  .slots.colour:has(.slot:nth-child(6)) .slot .bit { width: 34px; font-size: 24px; }
+}
 .slots.colour .slot .place { color: var(--slot, var(--dim)); }
 .slots.colour .slot .bit { width: 44px; border-color: var(--slot, #4c5c55); color: var(--slot, var(--dim)); }
 .slots.colour .slot.next .bit { box-shadow: 0 0 14px var(--slot); }
@@ -1093,6 +1104,266 @@ const Level2Hooks = {
 };
 
 
+/* ===================== 2d. LEVELS 3-5: "Meet 16", "Meet 32", "Spell a letter" =====================
+   CONTENT ONLY, same plug-in shape as 2c. The engine is not touched: each level is a beat
+   script for makeBeatLevel() (2b) plus a hooks object built from Level 2's (meetHooks below).
+   Each level adds ONE slot: 16 (Level 3), 32 (Level 4), 64 (Level 5).
+   Loop: gate -> make -> Kali story beat -> Python reveal. Wording comes from the Levels 3-5 prompt doc.  */
+
+// Pace shared by Levels 3-5. Same slow shape as Level 2 (2c).
+const MEET_CONFIG = {
+  pointsPerCatch: 100,
+  travelSeconds: 4.6,          // same slow pace as Level 2
+  spawnEverySeconds: 2.0,
+  neededBitChance: 0.7,
+  catchFrom: 0.86, catchTo: 1.0,
+  slowFrom: 0.5, slowFactor: 0.4,   // auto-slow before Echo, same as Level 2
+  celebrateSeconds: 1.6,
+  boltPointsForFinishing: 10,  // flat, same rule as Level 1: only for finishing
+  lives: 0,
+  timed: false,                // set by the hooks: false on the first run, true after
+};
+
+// Kali's checkpoint: a breather, not a test. The safety question is the locked one (GIFT_* in 2c).
+function kaliStory(lines) {
+  return {
+    speaker: 'Kali', img: 'kali', kicker: "Kali's checkpoint",
+    heading: 'Tunnel stop! Breather time.',
+    lines,
+    ask: GIFT_QUESTION, answer: GIFT_ANSWER, reply: GIFT_SAFE_ANSWER,
+    goLabel: 'Thanks, Kali. Keep going!',
+  };
+}
+
+// Hooks for Levels 3-5. They reuse Level 2's juice (spread in) and only change what
+// depends on the level: its id, its start-screen kicker, and the gate points.
+function meetHooks(id, kicker) {
+  return {
+    ...Level2Hooks,
+    // Title button -> name + avatar -> race (same entry as Level 2, with this level's id).
+    entry(k) { PlayerSetup.open({ kicker, onDone: () => k.game.start(id) }); },
+    // Run 1 is a practice run with no clock. From run 2 the run is timed (shown only at the end).
+    prepare(k) { k.rules.config.timed = k.player.runs(id) >= 1; },
+    again(k) { k.game.start(id); },
+    // Points for trying: a right gate answer earns 20, a wrong one earns 5. Nobody gets zero.
+    // The gate opens either way, and a wrong answer never costs score or time.
+    gate(e, k) {
+      const s = k.state;
+      k.game.setMode('question');                             // drive pauses while the question is up
+      k.sound.play('gate');
+      k.ui.showQuestion(k.rules.questionFor(e.beat), { kind: 'binary', number: e.number, kicker: "Jolt's gate" }, (correct) => {
+        k.rules.answerGate(s, correct);
+        k.world.burst(1, correct ? 30 : 10);
+        k.world.setMood(correct ? 'happy' : 'normal');
+        if (k.progress.grant(`gate:${k.game.sessionId}:${e.number}`, correct ? 20 : 5)) {
+          k.ui.updatePointsLabel();
+          if (k.progress.checkMilestones().length) k.sound.play('reward');
+        }
+        k.game.setMode('racing');
+      });
+    },
+    // End screen: this level's run counter, then Echo runs the Python reveal.
+    afterEnd(s, k) {
+      const timed = !!k.rules.config.timed, secs = Math.max(1, Math.round(s.elapsed));
+      const r = k.player.finishRun(id, secs, timed);
+      const name = k.player.data.name || 'Racer';
+      k.ui.endExtra(timed
+        ? `${name}, you finished in ${secs}s. ` + (r.isBest ? 'That is your best!' : `Your best is ${r.best}s.`)
+        : `Practice run done, ${name}! No clock this time. The next run is timed, and the time only shows here, at the end.`);
+      k.world.setMood('happy');
+      k.ui.confetti();
+      k.ui.runPython(k.rules).then((ok) => {
+        if (!ok) return;
+        k.sound.play('yay');
+        k.ui.confetti();
+      });
+    },
+  };
+}
+
+/* ---- Level 3: "Meet 16" (hosted by Jolt). New slot: 16. Slots 16 / 8 / 4 / 2 / 1. ---- */
+const Level3Rules = makeBeatLevel({
+  id: 3,
+  places: [16, 8, 4, 2, 1],
+  hud: { time: false, lives: false, slowButton: true, colourSlots: true },
+  music: true,
+  config: { ...MEET_CONFIG },
+  script: [
+    { type: 'gate', id: 'meet16', delay: 1.6 },
+    { type: 'make', target: 16, say: 'Make 16. A light on = 1, off = 0. Only the new 16 slot gets a 1: catch 1, then 0, 0, 0, 0.' },
+    { type: 'make', target: 17, say: 'Now make 17. 17 = 16 + 1. Which slots get a 1?' },
+    { type: 'make', target: 18, say: 'Now make 18. 18 = 16 + 2. Which slots get a 1?' },
+    { type: 'story', id: 'kali', delay: 0.6 },
+    { type: 'finish' },
+  ],
+  questions: {
+    meet16: {
+      prompt: 'In 10000, how much is the 1 worth?',
+      choices: [{ label: '16', correct: true }, { label: '1' }, { label: '10000' }],
+      explain: 'Five slots now: 16, 8, 4, 2, 1. The 1 sits in the 16 slot, so 10000 = 16.',
+      hint: 'Count the slots from the right: 1, 2, 4, 8... and the new one on the far left is 16.',
+      hintBy: 'Jolt', askLabel: 'Ask Jolt for a tip',
+      rightText: 'Yes! The 1 sits in the new 16 slot, so 10000 = 16.',
+      wrongText: 'Almost! The 1 sits in the new 16 slot, so 10000 = 16. Let’s go make it.',
+      goLabel: "Let's make 16!",
+    },
+  },
+  stories: {
+    kali: kaliStory([
+      'Hey! I stopped the tunnel so we can catch our breath.',
+      'You just met 16 and made 16, 17 and 18. A light on is a 1, a light off is a 0.',
+      'Before the last stretch, a quick safety story:',
+    ]),
+  },
+  python: {
+    starter: '# Binary becomes a real number\nprint(int("10010", 2))  # = 18',
+    maxLines: 3,
+    filename: 'echo_level3.py',
+    levelLabel: 'Level 3',
+    autoRun: true,               // Echo runs it on the end screen and celebrates
+    explain: 'int("10010", 2) reads 10010 as a base-2 (binary) number: 16 + 0 + 0 + 2 + 0 = 18. '
+      + 'print( ) shows the answer. A line that starts with # is a note for people. Python skips it.',
+  },
+  text: {
+    intro: 'Jolt here! New slot today: meet 16. The slots are 16, 8, 4, 2 and 1.',
+    end: {
+      kicker: 'Level 3 complete',
+      heading: 'You met 16!',
+      codeIntro: 'This is real Python. Echo runs it for you. Then change the 10010, press Run, and try your own.',
+      none: 'No full numbers this time, and that is OK. Next run, watch the 16 slot light up.',
+    },
+  },
+});
+const Level3Hooks = meetHooks(3, 'Level 3 · Meet 16 · hosted by Jolt');
+
+/* ---- Level 4: "Meet 32" (hosted by Jolt). New slot: 32. Slots 32 / 16 / 8 / 4 / 2 / 1. ---- */
+const Level4Rules = makeBeatLevel({
+  id: 4,
+  places: [32, 16, 8, 4, 2, 1],
+  hud: { time: false, lives: false, slowButton: true, colourSlots: true },
+  music: true,
+  config: { ...MEET_CONFIG },
+  script: [
+    { type: 'gate', id: 'meet32', delay: 1.6 },
+    { type: 'make', target: 32, say: 'Make 32. A light on = 1, off = 0. Only the new 32 slot gets a 1: catch 1, then 0, 0, 0, 0, 0.' },
+    { type: 'make', target: 33, say: 'Now make 33. 33 = 32 + 1. Which slots get a 1?' },
+    { type: 'make', target: 34, say: 'Now make 34. 34 = 32 + 2. Which slots get a 1?' },
+    { type: 'story', id: 'kali', delay: 0.6 },
+    { type: 'finish' },
+  ],
+  questions: {
+    meet32: {
+      prompt: 'In 100000, how much is the 1 worth?',
+      choices: [{ label: '32', correct: true }, { label: '1' }, { label: '100000' }],
+      explain: 'Six slots now: 32, 16, 8, 4, 2, 1. The 1 sits in the 32 slot, so 100000 = 32.',
+      hint: 'Count the slots from the right: 1, 2, 4, 8, 16... and the new one on the far left is 32.',
+      hintBy: 'Jolt', askLabel: 'Ask Jolt for a tip',
+      rightText: 'Yes! The 1 sits in the new 32 slot, so 100000 = 32.',
+      wrongText: 'Almost! The 1 sits in the new 32 slot, so 100000 = 32. Let’s go make it.',
+      goLabel: "Let's make 32!",
+    },
+  },
+  stories: {
+    kali: kaliStory([
+      'Hey! I stopped the tunnel so we can catch our breath.',
+      'You just met 32 and made 32, 33 and 34. Lights on are 1s, lights off are 0s.',
+      'Before the last stretch, a quick safety story:',
+    ]),
+  },
+  python: {
+    starter: '# Binary becomes a real number\nprint(int("100010", 2))  # = 34',
+    maxLines: 3,
+    filename: 'echo_level4.py',
+    levelLabel: 'Level 4',
+    autoRun: true,
+    explain: 'int("100010", 2) reads 100010 as a base-2 (binary) number: 32 + 0 + 0 + 0 + 2 + 0 = 34. '
+      + 'print( ) shows the answer. A line that starts with # is a note for people. Python skips it.',
+  },
+  text: {
+    intro: 'Jolt here! New slot today: meet 32. The slots are 32, 16, 8, 4, 2 and 1.',
+    end: {
+      kicker: 'Level 4 complete',
+      heading: 'You met 32!',
+      codeIntro: 'This is real Python. Echo runs it for you. Then change the 100010, press Run, and try your own.',
+      none: 'No full numbers this time, and that is OK. Next run, watch the 32 slot light up.',
+    },
+  },
+});
+const Level4Hooks = meetHooks(4, 'Level 4 · Meet 32 · hosted by Jolt');
+
+/* ---- Level 5: "Spell a letter" (hosted by Jolt). New slot: 64. Slots 64 / 32 / 16 / 8 / 4 / 2 / 1. ---- */
+const Level5Rules = makeBeatLevel({
+  id: 5,
+  places: [64, 32, 16, 8, 4, 2, 1],
+  hud: { time: false, lives: false, slowButton: true, colourSlots: true },
+  music: true,
+  config: { ...MEET_CONFIG },
+  script: [
+    { type: 'gate', id: 'spell64', delay: 1.6 },
+    { type: 'make', target: 64, say: 'Make 64. A light on = 1, off = 0. Only the new 64 slot gets a 1: catch 1, then 0, 0, 0, 0, 0, 0.' },
+    { type: 'make', target: 65, say: 'Now make 65. 65 = 64 + 1. Watch what these lights spell!' },
+    { type: 'story', id: 'kali', delay: 0.6 },
+    { type: 'finish' },
+  ],
+  questions: {
+    spell64: {
+      prompt: 'In 1000000, how much is the 1 worth?',
+      choices: [{ label: '64', correct: true }, { label: '1' }, { label: '1000000' }],
+      explain: 'Seven slots now: 64, 32, 16, 8, 4, 2, 1. The 1 sits in the 64 slot, so 1000000 = 64.',
+      hint: 'Count the slots from the right: 1, 2, 4, 8, 16, 32... and the new one on the far left is 64.',
+      hintBy: 'Jolt', askLabel: 'Ask Jolt for a tip',
+      rightText: 'Yes! The 1 sits in the new 64 slot, so 1000000 = 64.',
+      wrongText: 'Almost! The 1 sits in the new 64 slot, so 1000000 = 64. Let’s go make it.',
+      goLabel: "Let's make 64!",
+    },
+  },
+  stories: {
+    kali: kaliStory([
+      'Hey! I stopped the tunnel so we can catch our breath.',
+      'You just made 64 and 65. Those lights spell a real letter!',
+      'Before the last stretch, a quick safety story:',
+    ]),
+  },
+  python: {
+    starter: '# Binary spells a letter\nprint(chr(int("1000001", 2)))  # = \'A\'',
+    maxLines: 3,
+    filename: 'echo_level5.py',
+    levelLabel: 'Level 5',
+    autoRun: true,
+    explain: 'int("1000001", 2) reads the lights as 64 + 1 = 65. chr(65) turns the number 65 into the letter A. '
+      + 'print( ) shows it. A line that starts with # is a note for people. Python skips it.',
+  },
+  text: {
+    intro: 'Jolt here! Last new slot: 64. The slots are 64, 32, 16, 8, 4, 2 and 1. Can your lights spell a letter?',
+    end: {
+      kicker: 'Level 5 complete',
+      heading: 'You spelled A!',
+      codeIntro: 'This is real Python. Echo turns 1000001 into a number, then into a letter. Try changing the 1000001 and press Run.',
+      none: 'No full letter this time, and that is OK. Next run, watch the 64 slot light up.',
+    },
+  },
+});
+// "You check it" for Level 5 compares the LETTER Python printed, not the number.
+Level5Rules.checkPython = (code, out) => {
+  const m = code.match(/int\(\s*["']([01]{1,8})["']\s*,\s*2\s*\)/);
+  if (!m || !/chr\(/.test(code)) return '';
+  const bits = m[1], value = parseInt(bits, 2), letter = String.fromCharCode(value);
+  if (out.join(' ').trim() !== letter) return '';
+  return `Check it: ${bits} = ${placeSum(bits)} = ${value}. chr(${value}) is "${letter}". Python printed ${letter}. It matches!`;
+};
+const Level5Hooks = {
+  ...meetHooks(5, 'Level 5 · Spell a letter · hosted by Jolt'),
+  // The payoff: when the kid makes 65, the lights spell A. Give it a beat.
+  numberDone(e, k) {
+    if (e.decimal !== 65) return Level2Hooks.numberDone(e, k);
+    k.sound.play('done');
+    k.world.burst(1, 60);
+    k.world.setMood('happy');
+    k.ui.coach('1000001 = 65. Your lights just spelled a letter: A!');
+  },
+};
+
+
 /* ===================== 3. LEVELS =====================
    The registry. A built level needs "rules" (Level1Rules, or makeBeatLevel(...) for
    Level 2+) and may add "hooks" (see Level2Hooks) to change how its events look and
@@ -1102,10 +1373,9 @@ const Level2Hooks = {
 const LEVELS = [
   { id: 1, name: "Echo's Binary Race", concept: 'Binary', python: 'print(int("101", 2))', built: true, rules: Level1Rules },
   { id: 2, name: 'Meet 8', concept: 'Binary: meet 8', host: 'Jolt', python: 'print(int("1010", 2))', built: true, rules: Level2Rules, hooks: Level2Hooks },
-  { id: 3, name: 'Loop', concept: 'Loops', python: 'for i in range(3): print("Echo says hi")', built: false, rules: null },
-  { id: 4, name: 'Cipher', concept: 'If / else + safety', python: 'if password == "strong": print("Safe")\nelse: print("Try again")', built: false, rules: null },
-  { id: 5, name: 'Echo Beat', concept: 'Lists + music', python: 'beat = [1, 0, 1, 1]', built: false, rules: null },
-  { id: 6, name: 'Hex', concept: 'Hexadecimal', python: 'print(hex(255))', built: false, rules: null },
+  { id: 3, name: 'Meet 16', concept: 'Meet 16', host: 'Jolt', python: 'print(int("10010", 2))', built: true, rules: Level3Rules, hooks: Level3Hooks },
+  { id: 4, name: 'Meet 32', concept: 'Meet 32', host: 'Jolt', python: 'print(int("100010", 2))', built: true, rules: Level4Rules, hooks: Level4Hooks },
+  { id: 5, name: 'Spell a letter', concept: 'Spell a letter', host: 'Jolt', python: 'print(chr(int("1000001", 2)))', built: true, rules: Level5Rules, hooks: Level5Hooks },
 ];
 
 
