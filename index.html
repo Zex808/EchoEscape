@@ -16,8 +16,9 @@
     2. LEVEL 1 RULES .. the game's logic. No drawing, no buttons. Change rules here.
     2b. BEAT TEMPLATE . makeBeatLevel(): the shape every level from 2 on is built from.
     2c. LEVEL 2 ....... "Meet 8" (Jolt): content + hooks only. The pattern for every level after.
-    2d. LEVELS 3-5 ..... "Meet 16", "Meet 32", "Spell a letter": content + hooks, built on 2c's pattern.
-    3. LEVELS ......... the level registry. Levels 1-5 are built.
+    2d. LEVELS 3-6 ..... "Meet 16", "Meet 32", "Spell a letter", "Spell a Word": content + hooks,
+                        built on 2c's pattern.
+    3. LEVELS ......... the level registry. Levels 1-6 are built.
     4. SOUND .......... synth sound effects + a music loop. Off until the player turns it on.
     4e/4f. PLAYER ..... name + run count (local only) and the name + 5-racer setup screen.
     4g. SAVE/LOAD ..... one local save slot: autosave (every grant/run already saves itself),
@@ -1397,6 +1398,82 @@ const Level5Hooks = {
   },
 };
 
+/* ---- Level 6: "Spell a Word" (hosted by Jolt). No new slot: still 64/32/16/8/4/2/1.
+   New idea: do the Level-5 letter trick more than once in a row to spell a whole word.
+   Word: B-I-T (66, 73, 84) - ties in the new Bit racer. The Python reveal deliberately
+   stays chr()+chr()+chr() (no loop yet): Level 7 is the one that shows the shortcut. ---- */
+const BIT_WORD = { B: 66, I: 73, T: 84 };
+const Level6Rules = makeBeatLevel({
+  id: 6,
+  places: [64, 32, 16, 8, 4, 2, 1],
+  hud: { time: false, lives: false, slowButton: true, colourSlots: true },
+  music: true,
+  config: { ...MEET_CONFIG },
+  script: [
+    { type: 'gate', id: 'word64', delay: 1.6 },
+    { type: 'make', target: 66, say: "Three letters this time! First up: B. 66 = 64 + 2." },
+    { type: 'make', target: 73, say: "Next letter: I. 73 = 64 + 8 + 1." },
+    { type: 'make', target: 84, say: "Last letter: T. 84 = 64 + 16 + 4." },
+    { type: 'story', id: 'kali', delay: 0.6 },
+    { type: 'finish' },
+  ],
+  questions: {
+    word64: {
+      prompt: 'In 1000000, how much is the 1 worth?',
+      choices: [{ label: '64', correct: true }, { label: '1' }, { label: '1000000' }],
+      explain: 'Same seven slots as before: 64, 32, 16, 8, 4, 2, 1. The 1 sits in the 64 slot, so 1000000 = 64.',
+      hint: 'Count the slots from the right: 1, 2, 4, 8, 16, 32... and the far-left one is 64.',
+      hintBy: 'Jolt', askLabel: 'Ask Jolt for a tip',
+      rightText: 'Yes! The 64 slot again. You know this one.',
+      wrongText: 'Almost! The 1 sits in the 64 slot, so 1000000 = 64. Let’s go spell something.',
+      goLabel: "Let's spell a word!",
+    },
+  },
+  stories: {
+    kali: kaliStory([
+      'Hey! I stopped the tunnel so we can catch our breath.',
+      'You just built three letters in a row and spelled a whole word: B-I-T!',
+      'Before the last stretch, a quick safety story:',
+    ]),
+  },
+  python: {
+    starter: "# Three letters, one after another\nprint(chr(66) + chr(73) + chr(84))  # = 'BIT'",
+    maxLines: 3,
+    filename: 'echo_level6.py',
+    levelLabel: 'Level 6',
+    autoRun: true,
+    explain: 'chr(66) is "B", chr(73) is "I", chr(84) is "T". The + joins them into one word. '
+      + 'print( ) shows it. Notice how we wrote chr( ) three times in a row? There is a shortcut for that - next level!',
+  },
+  text: {
+    intro: 'Jolt here! Same seven slots: 64, 32, 16, 8, 4, 2, 1. Today you build three letters in a row.',
+    end: {
+      kicker: 'Level 6 complete',
+      heading: 'You spelled BIT!',
+      codeIntro: 'This is real Python. Echo joins three letters into a word. Try changing a chr( ) number and press Run.',
+      none: 'No full letters this time, and that is OK. Next run, watch the lights spell B, then I, then T.',
+    },
+  },
+});
+// "You check it" for Level 6 compares the WORD Python printed against chr(66)+chr(73)+chr(84).
+Level6Rules.checkPython = (code, out) => {
+  if (!/chr\(\s*66\s*\)/.test(code) || !/chr\(\s*73\s*\)/.test(code) || !/chr\(\s*84\s*\)/.test(code)) return '';
+  if (out.join(' ').trim() !== 'BIT') return '';
+  return 'Check it: chr(66) is "B", chr(73) is "I", chr(84) is "T". Python printed BIT. It matches!';
+};
+const Level6Hooks = {
+  ...meetHooks(6, 'Level 6 · Spell a Word · hosted by Jolt'),
+  // A coach line for each letter as it lands, building up to the full word.
+  numberDone(e, k) {
+    const line = { 66: 'That is a capital B!', 73: 'Capital I!', 84: 'Capital T! You just spelled B-I-T!' }[e.decimal];
+    if (!line) return Level2Hooks.numberDone(e, k);
+    k.sound.play('done');
+    k.world.burst(1, 60);
+    k.world.setMood('happy');
+    k.ui.coach(line);
+  },
+};
+
 
 /* ===================== 3. LEVELS =====================
    The registry. A built level needs "rules" (Level1Rules, or makeBeatLevel(...) for
@@ -1410,6 +1487,7 @@ const LEVELS = [
   { id: 3, name: 'Meet 16', concept: 'Meet 16', host: 'Jolt', python: 'print(int("10010", 2))', built: true, rules: Level3Rules, hooks: Level3Hooks },
   { id: 4, name: 'Meet 32', concept: 'Meet 32', host: 'Jolt', python: 'print(int("100010", 2))', built: true, rules: Level4Rules, hooks: Level4Hooks },
   { id: 5, name: 'Spell a letter', concept: 'Spell a letter', host: 'Jolt', python: 'print(chr(int("1000001", 2)))', built: true, rules: Level5Rules, hooks: Level5Hooks },
+  { id: 6, name: 'Spell a Word', concept: 'Spell a Word', host: 'Jolt', python: "print(chr(66) + chr(73) + chr(84))", built: true, rules: Level6Rules, hooks: Level6Hooks },
 ];
 
 
