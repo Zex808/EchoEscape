@@ -60,8 +60,8 @@ No payments, no real-world redemption, nothing bought with real money - every nu
 | To change | Go to |
 | --- | --- |
 | Round length, points, penalties, questions, the Python lesson | `2. LEVEL 1 RULES` |
-| Which levels exist | `3. LEVELS` (Levels 1-6 are built: Echo's Binary Race, Meet 8, Meet 16, Meet 32, Spell a letter, Spell a Word.) |
-| Levels 3-6 content (gates, makes, Kali, Python) | `2d. LEVELS 3-6` |
+| Which levels exist | `3. LEVELS` (Levels 1-7 are built: Echo's Binary Race, Meet 8, Meet 16, Meet 32, Spell a letter, Spell a Word, Loops.) |
+| Levels 3-7 content (gates, makes, Kali, Python) | `2d. LEVELS 3-7` |
 | Level 2 content (questions, makes, Kali's story, Python) | `2c. LEVEL 2` |
 | The beat-script template every later level uses | `2b. BEAT LEVEL TEMPLATE` |
 | Sounds | `4. SOUND` |
@@ -83,6 +83,8 @@ No payments, no real-world redemption, nothing bought with real money - every nu
 `test/levels345.spec.cjs` covers Levels 3-5 (Meet 16, Meet 32, Spell a letter): rules simulation, the Python check-it line, and 360px phone layout for each.
 
 `test/level6.spec.cjs` covers Level 6 (Spell a Word): same seven slots as Level 5, no new slot — the new idea is chaining three letter-builds (B, I, T → "BIT") in one race. Checks rules simulation (gate, the three makes, a coach line per letter), the Python check-it line (`chr(66) + chr(73) + chr(84)`, no loop yet — that reveal is saved for Level 7), and 360px phone layout.
+
+`test/level7.spec.cjs` covers Level 7 (Loops): same seven slots again, four letters this time (E, C, H, O → "ECHO"). The payoff for Level 6's repetition: the starter code uses a real `for code in [...]:` loop instead of four separate `chr()` calls. The check-it line requires an actual loop in the code (Level 6's one-chr()-per-letter trick does not satisfy it) and the correctly printed word, plus rules simulation, per-letter coach lines, and 360px phone layout.
 
 `test/saveload.spec.cjs` (Playwright, run with `node test/saveload.spec.cjs`) covers the save/load system and the racer picker: no welcome-back screen for a brand-new player, the welcome-back screen's summary/Continue/Start-a-new-game (confirm accepted and declined) for a returning one, the manual Save button, autosave with no button pressed, the 5 racers offered with Null locked/unlocked by `allLevelsComplete()` (not points), a racer choice surviving a reload, 360px layout for both new screens, and that Level 1 always races as Echo regardless of the saved pick.
 

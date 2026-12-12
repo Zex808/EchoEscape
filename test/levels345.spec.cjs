@@ -153,7 +153,10 @@ async function testStartScreen() {
     const labels = await page.$$eval('#levels li', (ls) => ls.map((l) => l.textContent));
     ok('roadmap has "Level 3: Meet 16", "Level 4: Meet 32", "Level 5: Spell a letter"',
       ['Level 3: Meet 16', 'Level 4: Meet 32', 'Level 5: Spell a letter'].every((t) => labels.some((l) => l.startsWith(t))), labels);
-    ok('old labels are gone', !labels.some((l) => /Loops|If \/ else|Lists|Hexadecimal/.test(l)), labels);
+    // Old placeholder names for Levels 2-5 before the binary-counting pivot. "Loops" is now a
+    // real, later level (7), so this only checks Levels 1-5 don't carry a leftover placeholder.
+    const levels1to5 = labels.filter((l) => /^Level [1-5]:/.test(l));
+    ok('old labels are gone', !levels1to5.some((l) => /Loops|If \/ else|Lists|Hexadecimal/.test(l)), levels1to5);
     for (const id of [3, 4, 5]) {
       const btn = await page.$(`#btn-level-${id}`);
       ok(`Play button for Level ${id} exists`, !!btn);

@@ -16,9 +16,9 @@
     2. LEVEL 1 RULES .. the game's logic. No drawing, no buttons. Change rules here.
     2b. BEAT TEMPLATE . makeBeatLevel(): the shape every level from 2 on is built from.
     2c. LEVEL 2 ....... "Meet 8" (Jolt): content + hooks only. The pattern for every level after.
-    2d. LEVELS 3-6 ..... "Meet 16", "Meet 32", "Spell a letter", "Spell a Word": content + hooks,
-                        built on 2c's pattern.
-    3. LEVELS ......... the level registry. Levels 1-6 are built.
+    2d. LEVELS 3-7 ..... "Meet 16", "Meet 32", "Spell a letter", "Spell a Word", "Loops": content
+                        + hooks, built on 2c's pattern.
+    3. LEVELS ......... the level registry. Levels 1-7 are built.
     4. SOUND .......... synth sound effects + a music loop. Off until the player turns it on.
     4e/4f. PLAYER ..... name + run count (local only) and the name + 5-racer setup screen.
     4g. SAVE/LOAD ..... one local save slot: autosave (every grant/run already saves itself),
@@ -1474,6 +1474,83 @@ const Level6Hooks = {
   },
 };
 
+/* ---- Level 7: "Loops" (hosted by Jolt). No new slot: still 64/32/16/8/4/2/1.
+   Level 6 built B-I-T with chr() written three times in a row. The payoff here is the
+   shortcut: a for loop writes the step once and Python repeats it. Word: E-C-H-O (a nod
+   to the racer herself), four letters - enough for the "it really did repeat" moment. ---- */
+const Level7Rules = makeBeatLevel({
+  id: 7,
+  places: [64, 32, 16, 8, 4, 2, 1],
+  hud: { time: false, lives: false, slowButton: true, colourSlots: true },
+  music: true,
+  config: { ...MEET_CONFIG },
+  script: [
+    { type: 'gate', id: 'loop64', delay: 1.6 },
+    { type: 'make', target: 69, say: 'Four letters this time! First: E. 69 = 64 + 4 + 1.' },
+    { type: 'make', target: 67, say: 'Next: C. 67 = 64 + 2 + 1.' },
+    { type: 'make', target: 72, say: 'Next: H. 72 = 64 + 8.' },
+    { type: 'make', target: 79, say: 'Last: O. 79 = 64 + 8 + 4 + 2 + 1.' },
+    { type: 'story', id: 'kali', delay: 0.6 },
+    { type: 'finish' },
+  ],
+  questions: {
+    loop64: {
+      prompt: 'In 1000000, how much is the 1 worth?',
+      choices: [{ label: '64', correct: true }, { label: '1' }, { label: '1000000' }],
+      explain: 'Same seven slots as before: 64, 32, 16, 8, 4, 2, 1. The 1 sits in the 64 slot, so 1000000 = 64.',
+      hint: 'Count the slots from the right: 1, 2, 4, 8, 16, 32... and the far-left one is 64.',
+      hintBy: 'Jolt', askLabel: 'Ask Jolt for a tip',
+      rightText: 'Yes! The 64 slot again. You know this one.',
+      wrongText: 'Almost! The 1 sits in the 64 slot, so 1000000 = 64. Let’s go spell something.',
+      goLabel: "Let's spell a word!",
+    },
+  },
+  stories: {
+    kali: kaliStory([
+      'Hey! I stopped the tunnel so we can catch our breath.',
+      'Four letters that time: E, C, H, O. That is a lot of catching!',
+      'Before the last stretch, a quick safety story:',
+    ]),
+  },
+  python: {
+    starter: "# A loop repeats a step for us\nword = ''\nfor code in [69, 67, 72, 79]:\n    word = word + chr(code)\nprint(word)",
+    maxLines: 6,
+    filename: 'echo_level7.py',
+    levelLabel: 'Level 7',
+    autoRun: true,
+    explain: '[69, 67, 72, 79] is a list of four numbers. "for code in" that list repeats the next line once for '
+      + 'each one - first with 69, then 67, then 72, then 79. Each time, word = word + chr(code) adds one more '
+      + 'letter on. print(word) shows it once, at the end. That is a loop: write the step once, Python repeats it.',
+  },
+  text: {
+    intro: 'Jolt here! Same seven slots: 64, 32, 16, 8, 4, 2, 1. Today you build FOUR letters in a row.',
+    end: {
+      kicker: 'Level 7 complete',
+      heading: 'You spelled ECHO - with a loop!',
+      codeIntro: 'This is real Python. A loop does the repeating. Try changing a number in the list and press Run.',
+      none: 'No full letters this time, and that is OK. Next run, watch the lights spell E, C, H, then O.',
+    },
+  },
+});
+// "You check it" for Level 7 requires an actual loop over the four codes, not four chr() calls.
+Level7Rules.checkPython = (code, out) => {
+  if (!/for\s+\w+\s+in\s*\[\s*69\s*,\s*67\s*,\s*72\s*,\s*79\s*\]\s*:/.test(code)) return '';
+  if (out.join(' ').trim() !== 'ECHO') return '';
+  return 'Check it: the loop runs once for each of 69, 67, 72 and 79 - E, C, H, O. Python printed ECHO. It matches!';
+};
+const Level7Hooks = {
+  ...meetHooks(7, 'Level 7 · Loops · hosted by Jolt'),
+  // A coach line for each letter as it lands, building up to the full word.
+  numberDone(e, k) {
+    const line = { 69: 'That is a capital E!', 67: 'Capital C!', 72: 'Capital H!', 79: 'Capital O! You just spelled E-C-H-O!' }[e.decimal];
+    if (!line) return Level2Hooks.numberDone(e, k);
+    k.sound.play('done');
+    k.world.burst(1, 60);
+    k.world.setMood('happy');
+    k.ui.coach(line);
+  },
+};
+
 
 /* ===================== 3. LEVELS =====================
    The registry. A built level needs "rules" (Level1Rules, or makeBeatLevel(...) for
@@ -1488,6 +1565,7 @@ const LEVELS = [
   { id: 4, name: 'Meet 32', concept: 'Meet 32', host: 'Jolt', python: 'print(int("100010", 2))', built: true, rules: Level4Rules, hooks: Level4Hooks },
   { id: 5, name: 'Spell a letter', concept: 'Spell a letter', host: 'Jolt', python: 'print(chr(int("1000001", 2)))', built: true, rules: Level5Rules, hooks: Level5Hooks },
   { id: 6, name: 'Spell a Word', concept: 'Spell a Word', host: 'Jolt', python: "print(chr(66) + chr(73) + chr(84))", built: true, rules: Level6Rules, hooks: Level6Hooks },
+  { id: 7, name: 'Loops', concept: 'Loops', host: 'Jolt', python: "for code in [69, 67, 72, 79]: word += chr(code)", built: true, rules: Level7Rules, hooks: Level7Hooks },
 ];
 
 
