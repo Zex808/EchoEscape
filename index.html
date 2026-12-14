@@ -16,9 +16,9 @@
     2. LEVEL 1 RULES .. the game's logic. No drawing, no buttons. Change rules here.
     2b. BEAT TEMPLATE . makeBeatLevel(): the shape every level from 2 on is built from.
     2c. LEVEL 2 ....... "Meet 8" (Jolt): content + hooks only. The pattern for every level after.
-    2d. LEVELS 3-9 ..... "Meet 16", "Meet 32", "Spell a letter", "Spell a Word", "Loops", "Fork in the Road", "Boxes for Stuff": content
+    2d. LEVELS 3-10 ..... "Meet 16", "Meet 32", "Spell a letter", "Spell a Word", "Loops", "Fork in the Road", "Boxes for Stuff", "Say Your Name": content
                         + hooks, built on 2c's pattern.
-    3. LEVELS ......... the level registry. Levels 1-9 are built.
+    3. LEVELS ......... the level registry. Levels 1-10 are built.
     4. SOUND .......... synth sound effects + a music loop. Off until the player turns it on.
     4e/4f. PLAYER ..... name + run count (local only) and the name + 5-racer setup screen.
     4g. SAVE/LOAD ..... one local save slot: autosave (every grant/run already saves itself),
@@ -1703,6 +1703,104 @@ const Level9Hooks = {
 };
 
 
+/* ---- Level 10: "Say Your Name" (hosted by Jolt). No new slot: still 64/32/16/8/4/2/1.
+   Capstone of the first set. Echo spells the PLAYER's own name (first 5 letters, A-Z only,
+   read from the local save) and the Python reveal combines loop + variable + if/else.
+   The script is rebuilt from the name in prepare() before every run (applyName), so the
+   engine still just sees an ordinary beat script. No name, or no usable letters -> ECHO. ---- */
+const NAME_PLACES = [64, 32, 16, 8, 4, 2, 1];
+const Level10Rules = makeBeatLevel({
+  id: 10,
+  places: NAME_PLACES,
+  hud: { time: false, lives: false, slowButton: true, colourSlots: true },
+  music: true,
+  config: { ...MEET_CONFIG },
+  script: [{ type: 'finish' }],                 // replaced by applyName() below
+  questions: {
+    name64: {
+      prompt: 'The number 65 is which letter?',
+      choices: [{ label: 'A', correct: true }, { label: 'B' }, { label: 'Z' }],
+      explain: 'Capital letters start at 65: A = 65, B = 66, C = 67 and so on up to Z = 90. Your name is built from numbers in that range.',
+      hint: 'A is the first letter of the alphabet, so it gets the first number: 65.',
+      hintBy: 'Jolt', askLabel: 'Ask Jolt for a tip',
+      rightText: 'Yes! 65 is A, and the other letters count up from there.',
+      wrongText: 'Almost! 65 is A, and B = 66, C = 67... Let’s spell your name.',
+      goLabel: "Let's spell my name!",
+    },
+  },
+  stories: {},
+  python: { starter: '', maxLines: 9, filename: 'echo_level10.py', levelLabel: 'Level 10', autoRun: true, explain: '' },
+  text: {},
+});
+// Turn a player name into this level's whole script, Python and text. Pure (no DOM), so tests can call it.
+function applyName(rules, rawName) {
+  let letters = String(rawName || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
+  const fromName = letters.length > 0;
+  if (!fromName) letters = 'ECHO';
+  const codes = [...letters].map((c) => c.charCodeAt(0));
+  const parts = (n) => NAME_PLACES.filter((pl, i) => n.toString(2).padStart(7, '0')[i] === '1').join(' + ');
+  rules.nameLetters = letters; rules.nameCodes = codes;
+  rules.script = [
+    { type: 'gate', id: 'name64', delay: 1.6 },
+    ...codes.map((n, i) => ({ type: 'make', target: n, say: `Letter ${i + 1}: ${letters[i]}. ${n} = ${parts(n)}.` })),
+    { type: 'story', id: 'kali', delay: 0.6 },
+    { type: 'finish' },
+  ];
+  const longName = letters.length >= 4;
+  rules.nameLine = `${letters} is a ${longName ? 'long' : 'short'} name!`;
+  rules.stories = {
+    kali: kaliStory([
+      'Hey! I stopped the tunnel so we can catch our breath.',
+      `You just spelled ${letters} out of lights. That is YOUR name!`,
+      'Before the last stretch, a quick safety story:',
+    ]),
+  };
+  rules.python = {
+    ...rules.python,
+    starter: `# Your name, built from numbers\nname = ''\nfor code in [${codes.join(', ')}]:\n    name = name + chr(code)\nif len(name) >= 4:\n    print(name, 'is a long name!')\nelse:\n    print(name, 'is a short name!')`,
+    explain: `This uses everything you have learned! "name" is a box (variable). The for loop adds one letter at a time `
+      + `from the list of numbers. len(name) counts the letters, and if / else picks which line to print. `
+      + `Try changing a number in the list and press Run.`,
+  };
+  rules.text = {
+    intro: fromName
+      ? `Jolt here! Last level of this set. Today you spell YOUR name: ${letters}.`
+      : 'Jolt here! Last level of this set. No name saved yet, so today we spell ECHO!',
+    end: {
+      kicker: 'Level 10 complete',
+      heading: `You spelled ${letters}!`,
+      codeIntro: 'This is real Python: a variable, a loop and an if / else, all in one program. Change a number in the list and press Run.',
+      none: 'No full letters this time, and that is OK. Next run, watch the lights spell your name.',
+    },
+  };
+}
+applyName(Level10Rules, '');
+// "You check it" for Level 10 needs the real loop over this run's codes, an if / else, and the right printed line.
+Level10Rules.checkPython = (code, out) => {
+  const list = Level10Rules.nameCodes.join('\\s*,\\s*');
+  if (!new RegExp('for\\s+\\w+\\s+in\\s*\\[\\s*' + list + '\\s*\\]\\s*:').test(code)) return '';
+  if (!/\bif\b[^\n]*:/.test(code) || !/else\s*:/.test(code)) return '';
+  if (out.join(' ').trim() !== Level10Rules.nameLine) return '';
+  return `Check it: the loop built ${Level10Rules.nameLetters} one letter at a time, and the if / else picked the right line. Python printed: ${Level10Rules.nameLine} It matches!`;
+};
+const Level10Hooks = {
+  ...meetHooks(10, 'Level 10 · Say Your Name · hosted by Jolt'),
+  prepare(k) {
+    k.rules.config.timed = k.player.runs(10) >= 1;
+    applyName(k.rules, k.player.data.name);
+  },
+  numberDone(e, k) {
+    const i = k.rules.nameCodes.indexOf(e.decimal);
+    const last = i === k.rules.nameCodes.length - 1;
+    if (i < 0) return Level2Hooks.numberDone(e, k);
+    k.sound.play('done');
+    k.world.burst(1, 60);
+    k.world.setMood('happy');
+    k.ui.coach(last ? `Capital ${String.fromCharCode(e.decimal)}! You just spelled ${k.rules.nameLetters}!` : `That is a capital ${String.fromCharCode(e.decimal)}!`);
+  },
+};
+
+
 /* ===================== 3. LEVELS =====================
    The registry. A built level needs "rules" (Level1Rules, or makeBeatLevel(...) for
    Level 2+) and may add "hooks" (see Level2Hooks) to change how its events look and
@@ -1719,6 +1817,7 @@ const LEVELS = [
   { id: 7, name: 'Loops', concept: 'Loops', host: 'Jolt', python: "for code in [69, 67, 72, 79]: word += chr(code)", built: true, rules: Level7Rules, hooks: Level7Hooks },
   { id: 8, name: 'Fork in the Road', concept: 'Fork in the Road', host: 'Jolt', python: "if number >= 64: print('64 is lit')", built: true, rules: Level8Rules, hooks: Level8Hooks },
   { id: 9, name: 'Boxes for Stuff', concept: 'Boxes for Stuff', host: 'Jolt', python: "total = box1 + box2", built: true, rules: Level9Rules, hooks: Level9Hooks },
+  { id: 10, name: 'Say Your Name', concept: 'Say Your Name', host: 'Jolt', python: "for code in [...]: name += chr(code)", built: true, rules: Level10Rules, hooks: Level10Hooks },
 ];
 
 
