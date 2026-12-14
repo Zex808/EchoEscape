@@ -16,9 +16,9 @@
     2. LEVEL 1 RULES .. the game's logic. No drawing, no buttons. Change rules here.
     2b. BEAT TEMPLATE . makeBeatLevel(): the shape every level from 2 on is built from.
     2c. LEVEL 2 ....... "Meet 8" (Jolt): content + hooks only. The pattern for every level after.
-    2d. LEVELS 3-8 ..... "Meet 16", "Meet 32", "Spell a letter", "Spell a Word", "Loops", "Fork in the Road": content
+    2d. LEVELS 3-9 ..... "Meet 16", "Meet 32", "Spell a letter", "Spell a Word", "Loops", "Fork in the Road", "Boxes for Stuff": content
                         + hooks, built on 2c's pattern.
-    3. LEVELS ......... the level registry. Levels 1-8 are built.
+    3. LEVELS ......... the level registry. Levels 1-9 are built.
     4. SOUND .......... synth sound effects + a music loop. Off until the player turns it on.
     4e/4f. PLAYER ..... name + run count (local only) and the name + 5-racer setup screen.
     4g. SAVE/LOAD ..... one local save slot: autosave (every grant/run already saves itself),
@@ -1627,6 +1627,82 @@ const Level8Hooks = {
 };
 
 
+/* ---- Level 9: "Boxes for Stuff" (hosted by Jolt). No new slot: still 64/32/16/8/4/2/1.
+   Variables as labelled boxes. Echo builds 10, then 5, then 15 (= 10 + 5), so the sum is
+   felt in the lights before Python does it: two boxes, a third box holding their total. ---- */
+const Level9Rules = makeBeatLevel({
+  id: 9,
+  places: [64, 32, 16, 8, 4, 2, 1],
+  hud: { time: false, lives: false, slowButton: true, colourSlots: true },
+  music: true,
+  config: { ...MEET_CONFIG },
+  script: [
+    { type: 'gate', id: 'box8421', delay: 1.6 },
+    { type: 'make', target: 10, say: 'Box 1 holds 10. 10 = 8 + 2.' },
+    { type: 'make', target: 5, say: 'Box 2 holds 5. 5 = 4 + 1.' },
+    { type: 'make', target: 15, say: 'Box 3 holds the total! 15 = 8 + 4 + 2 + 1. That is 10 + 5!' },
+    { type: 'story', id: 'kali', delay: 0.6 },
+    { type: 'finish' },
+  ],
+  questions: {
+    box8421: {
+      prompt: 'What is 8 + 4 + 2 + 1?',
+      choices: [{ label: '15', correct: true }, { label: '14' }, { label: '16' }],
+      explain: '8 + 4 = 12, plus 2 is 14, plus 1 is 15. Those four slots all lit make 1111, which is 15.',
+      hint: 'Add them one at a time: 8 + 4 first, then add 2, then add 1.',
+      hintBy: 'Jolt', askLabel: 'Ask Jolt for a tip',
+      rightText: 'Yes! All four small slots lit makes 15.',
+      wrongText: 'Almost! 8 + 4 + 2 + 1 = 15. Let’s fill some boxes.',
+      goLabel: "Let's fill the boxes!",
+    },
+  },
+  stories: {
+    kali: kaliStory([
+      'Hey! I stopped the tunnel so we can catch our breath.',
+      'Three boxes filled: 10, 5 and 15. Nice and tidy!',
+      'Before the last stretch, a quick safety story:',
+    ]),
+  },
+  python: {
+    starter: "# Boxes with names (variables)\nbox1 = 10\nbox2 = 5\ntotal = box1 + box2\nprint(total)",
+    maxLines: 6,
+    filename: 'echo_level9.py',
+    levelLabel: 'Level 9',
+    autoRun: true,
+    explain: 'A variable is a box with a name on it. "box1 = 10" puts 10 in the box called box1. '
+      + '"total = box1 + box2" opens both boxes, adds what is inside, and puts the answer in a new box called total. '
+      + 'print(total) shows what is in that box. Try changing box2 to 6 and press Run.',
+  },
+  text: {
+    intro: 'Jolt here! Same seven slots. Today we fill boxes: 10, then 5, then the two together.',
+    end: {
+      kicker: 'Level 9 complete',
+      heading: 'You filled the boxes!',
+      codeIntro: 'This is real Python. Variables are named boxes. Change box2 to 6 and press Run.',
+      none: 'No full boxes this time, and that is OK. Next run, watch 10 and 5 become 15.',
+    },
+  },
+});
+// "You check it" for Level 9 needs two boxes holding 10 and 5, a third box that adds boxes, and 15 printed.
+Level9Rules.checkPython = (code, out) => {
+  if (!/^\s*\w+\s*=\s*10\s*$/m.test(code) || !/^\s*\w+\s*=\s*5\s*$/m.test(code)) return '';
+  if (!/^\s*\w+\s*=\s*\w+\s*\+\s*\w+\s*$/m.test(code)) return '';
+  if (out.join(' ').trim() !== '15') return '';
+  return 'Check it: one box holds 10, another holds 5, and total = box1 + box2 puts 15 in a third box. Python printed 15. It matches!';
+};
+const Level9Hooks = {
+  ...meetHooks(9, 'Level 9 · Boxes for Stuff · hosted by Jolt'),
+  numberDone(e, k) {
+    const line = { 10: 'Box 1 is full: 10!', 5: 'Box 2 is full: 5!', 15: 'Box 3: the total, 15! 10 + 5 = 15!' }[e.decimal];
+    if (!line) return Level2Hooks.numberDone(e, k);
+    k.sound.play('done');
+    k.world.burst(1, 60);
+    k.world.setMood('happy');
+    k.ui.coach(line);
+  },
+};
+
+
 /* ===================== 3. LEVELS =====================
    The registry. A built level needs "rules" (Level1Rules, or makeBeatLevel(...) for
    Level 2+) and may add "hooks" (see Level2Hooks) to change how its events look and
@@ -1642,6 +1718,7 @@ const LEVELS = [
   { id: 6, name: 'Spell a Word', concept: 'Spell a Word', host: 'Jolt', python: "print(chr(66) + chr(73) + chr(84))", built: true, rules: Level6Rules, hooks: Level6Hooks },
   { id: 7, name: 'Loops', concept: 'Loops', host: 'Jolt', python: "for code in [69, 67, 72, 79]: word += chr(code)", built: true, rules: Level7Rules, hooks: Level7Hooks },
   { id: 8, name: 'Fork in the Road', concept: 'Fork in the Road', host: 'Jolt', python: "if number >= 64: print('64 is lit')", built: true, rules: Level8Rules, hooks: Level8Hooks },
+  { id: 9, name: 'Boxes for Stuff', concept: 'Boxes for Stuff', host: 'Jolt', python: "total = box1 + box2", built: true, rules: Level9Rules, hooks: Level9Hooks },
 ];
 
 
