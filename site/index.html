@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0a09">
+<title>Echo Escapes · a space race that teaches kids binary</title>
+<meta name="description" content="Echo Escapes is a free browser game for kids about 7 to 12. Race with Echo, catch glowing bits, learn how computers count, and run a real line of Python at the finish. No account, no ads, nothing to buy.">
+<meta property="og:title" content="Echo Escapes">
+<meta property="og:description" content="A space race that teaches kids how computers count. Free, in the browser, no sign-up.">
+<meta property="og:image" content="/img/echo.webp">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<!--
+  ECHO ESCAPES - LANDING PAGE (echo.oasisautomate.com)
+  One static file. No build step for the page itself, no framework.
+
+  Ground rules (the audience is kids, so these are not optional):
+    - No analytics, no pixels, no cookies, no forms, no third-party scripts or fonts.
+      Nothing on this page sends anything anywhere.
+    - Copy only says what the game really does today (README.md is the source).
+    - Colours and character art come from STYLE_GUIDE_Echo.txt. Echo and Kali art is locked:
+      we resize it, we never redraw it.
+    - Motion respects prefers-reduced-motion.
+
+  Layout: HERO -> TRY IT (tap-the-lights binary toy) -> HOW IT PLAYS -> LEVELS -> RACERS
+          -> FOR GROWN-UPS -> FOOTER
+  "Play" goes to /play/, which the Vercel build fills with the game's own index.html (see vercel.json).
+-->
+<style>
+:root {
+  /* Palette from STYLE_GUIDE_Echo.txt (same tokens the game uses) */
+  --black: #0c0a09;
+  --mint: #34F0A4;
+  --green: #00FF88;
+  --blue: #1A3CFF;
+  --sky: #8FB4FF;
+  --violet: #9B5CFF;
+  --ink: #F4FFF9;
+  --dim: #B9CBC2;
+  --panel: rgba(14, 20, 18, 0.78);
+  --line: rgba(52, 240, 164, 0.35);
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius: 18px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--black); color: var(--ink);
+  font-family: var(--sans); font-size: 17px; line-height: 1.55;
+  -webkit-text-size-adjust: 100%; overflow-x: hidden;
+}
+a { color: var(--mint); }
+img { max-width: 100%; display: block; }
+.wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
+.mono { font-family: var(--mono); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ---------- starfield: pure CSS, no canvas, no JS ---------- */
+.sky { position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(1200px 700px at 85% -10%, rgba(26, 60, 255, 0.28), transparent 60%),
+    radial-gradient(900px 600px at -10% 30%, rgba(155, 92, 255, 0.18), transparent 60%),
+    radial-gradient(800px 500px at 50% 110%, rgba(52, 240, 164, 0.10), transparent 60%),
+    var(--black);
+}
+.sky::before, .sky::after { content: ""; position: absolute; inset: -50%;
+  background-image:
+    radial-gradient(1.5px 1.5px at 20px 30px, #fff, transparent),
+    radial-gradient(1px 1px at 90px 120px, var(--mint), transparent),
+    radial-gradient(1px 1px at 160px 60px, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 230px 170px, var(--sky), transparent),
+    radial-gradient(1px 1px at 300px 20px, #fff, transparent);
+  background-size: 320px 220px; opacity: .55; animation: drift 120s linear infinite; }
+.sky::after { background-size: 470px 330px; opacity: .35; animation-duration: 200s; }
+@keyframes drift { to { transform: translate3d(-320px, 220px, 0); } }
+
+/* ---------- header ---------- */
+header.top { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(10px);
+  background: rgba(12, 10, 9, 0.72); border-bottom: 1px solid rgba(52, 240, 164, 0.15); }
+header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-weight: 800; letter-spacing: .02em; }
+.brand .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px var(--green); }
+nav.links { display: flex; gap: 20px; font-size: 15px; }
+nav.links a { color: var(--dim); text-decoration: none; }
+nav.links a:hover { color: var(--mint); }
+@media (max-width: 720px) { nav.links .hide-sm { display: none; } }
+
+/* ---------- buttons ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 52px; padding: 0 26px; border-radius: 999px; font-weight: 800; font-size: 18px;
+  text-decoration: none; border: 2px solid transparent; transition: transform .15s ease, box-shadow .2s ease; }
+.btn:focus-visible { outline: 3px solid var(--sky); outline-offset: 3px; }
+.btn-play { background: var(--mint); color: #04130c; box-shadow: 0 0 0 0 rgba(52,240,164,.6); animation: glow 2.8s ease-in-out infinite; }
+.btn-play:hover { transform: translateY(-2px); }
+.btn-ghost { border-color: var(--line); color: var(--ink); background: rgba(255,255,255,0.03); }
+.btn-ghost:hover { border-color: var(--mint); }
+.btn-sm { min-height: 40px; padding: 0 16px; font-size: 15px; }
+@keyframes glow { 50% { box-shadow: 0 0 28px 4px rgba(52,240,164,.45); } }
+
+/* ---------- hero ---------- */
+.hero { padding: 56px 0 40px; }
+.hero .wrap { display: grid; grid-template-columns: 1.1fr .9fr; align-items: center; gap: 40px; }
+.kicker { font-family: var(--mono); color: var(--green); font-size: 14px; letter-spacing: .12em; text-transform: uppercase; }
+h1 { font-size: clamp(42px, 7vw, 76px); line-height: 1.02; margin: 12px 0 18px; letter-spacing: -0.02em; }
+h1 .glow { color: var(--mint); text-shadow: 0 0 24px rgba(52,240,164,.55); }
+.lead { font-size: clamp(18px, 2.2vw, 21px); color: var(--dim); max-width: 34em; margin: 0 0 26px; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; padding: 0; list-style: none; }
+.badges li { font-size: 14px; color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; background: rgba(52,240,164,0.06); }
+.hero-art { position: relative; justify-self: center; width: min(380px, 100%); }
+.hero-art .frame { border-radius: 28px; overflow: hidden; border: 2px solid rgba(52,240,164,.45);
+  box-shadow: 0 0 60px rgba(52,240,164,.18), 0 30px 80px rgba(0,0,0,.6); aspect-ratio: 1 / 1.35; animation: float 6s ease-in-out infinite; }
+.hero-art .frame img { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; }
+.hero-art .bubble { position: absolute; left: -18px; bottom: 26px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px; padding: 10px 14px; font-family: var(--mono); font-size: 14px; color: var(--mint); backdrop-filter: blur(6px); }
+.bit { position: absolute; font-family: var(--mono); font-weight: 800; font-size: 22px; color: var(--green);
+  text-shadow: 0 0 12px var(--green); animation: bob 4s ease-in-out infinite; }
+.bit.zero { color: var(--sky); text-shadow: 0 0 12px var(--sky); }
+.bit.b1 { top: 6%; right: -14px; } .bit.b2 { top: 38%; right: -26px; animation-delay: -1.3s; } .bit.b3 { top: 18%; left: -22px; animation-delay: -2.4s; }
+@keyframes float { 50% { transform: translateY(-10px); } }
+@keyframes bob { 50% { transform: translateY(-14px) rotate(6deg); } }
+@media (max-width: 860px) {
+  .hero { padding-top: 32px; }
+  .hero .wrap { grid-template-columns: 1fr; gap: 28px; }
+  .hero-art { width: min(300px, 82%); order: -1; }
+  .hero-art .bubble { left: -8px; }
+}
+
+/* ---------- sections ---------- */
+section { padding: 56px 0; }
+h2 { font-size: clamp(30px, 4.4vw, 44px); line-height: 1.1; margin: 8px 0 14px; letter-spacing: -0.01em; }
+.sub { color: var(--dim); max-width: 40em; margin: 0 0 28px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+
+/* ---------- try it: binary lights ---------- */
+.lights { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; max-width: 520px; }
+.light { appearance: none; border: 2px solid var(--line); background: rgba(143,180,255,0.06); color: var(--ink);
+  border-radius: 16px; padding: 14px 6px 12px; cursor: pointer; font: inherit; text-align: center;
+  transition: background .2s, border-color .2s, box-shadow .2s, transform .1s; touch-action: manipulation; }
+.light:active { transform: scale(.97); }
+.light:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+.light .val { display: block; font-size: 13px; color: var(--dim); }
+.light .digit { display: block; font-family: var(--mono); font-weight: 800; font-size: 40px; line-height: 1.1; color: var(--sky); }
+.light[aria-pressed="true"] { background: rgba(0,255,136,0.12); border-color: var(--green); box-shadow: 0 0 22px rgba(0,255,136,.35); }
+.light[aria-pressed="true"] .digit { color: var(--green); text-shadow: 0 0 14px var(--green); }
+.readout { margin-top: 18px; font-size: 20px; }
+.readout b { font-family: var(--mono); color: var(--mint); font-size: 28px; }
+.readout .sum { color: var(--dim); font-family: var(--mono); font-size: 15px; display: block; margin-top: 4px; }
+.goal { margin-top: 10px; color: var(--dim); font-size: 15px; min-height: 1.6em; }
+.goal.win { color: var(--green); font-weight: 700; }
+.tryit-grid { display: grid; grid-template-columns: 1fr 260px; gap: 28px; align-items: center; }
+.tryit-grid img { border-radius: 20px; border: 2px solid rgba(26,60,255,.5); box-shadow: 0 0 40px rgba(26,60,255,.25); }
+@media (max-width: 860px) { .tryit-grid { grid-template-columns: 1fr; } .tryit-grid img { display: none; } }
+
+/* ---------- how it plays ---------- */
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; counter-reset: step; padding: 0; list-style: none; }
+.steps li { counter-increment: step; }
+.steps li::before { content: counter(step); display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: var(--mint); color: #04130c; font-weight: 800; margin-bottom: 10px; }
+.steps h3 { margin: 0 0 6px; font-size: 19px; }
+.steps p { margin: 0; color: var(--dim); font-size: 16px; }
+.code { font-family: var(--mono); font-size: 14px; color: var(--green); background: rgba(0,0,0,.45); border: 1px solid rgba(0,255,136,.25);
+  border-radius: 10px; padding: 8px 10px; margin-top: 10px; display: block; overflow-x: auto; white-space: nowrap; }
+@media (max-width: 980px) { .steps { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .steps { grid-template-columns: 1fr; } }
+
+/* ---------- levels path ---------- */
+.path { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; position: relative; }
+.path li { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 12px; }
+.path .n { font-family: var(--mono); font-size: 13px; color: var(--green); }
+.path .t { font-weight: 800; display: block; margin: 2px 0 4px; }
+.path .d { color: var(--dim); font-size: 14px; }
+.path li.soon { border-style: dashed; opacity: .75; }
+@media (max-width: 1080px) { .path { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 640px) { .path { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- racers ---------- */
+.racers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+.racer { text-align: center; }
+.racer .face { aspect-ratio: 1; border-radius: 20px; display: grid; place-items: center; overflow: hidden;
+  border: 2px solid var(--line); background: radial-gradient(circle at 50% 40%, rgba(52,240,164,.18), rgba(0,0,0,.2)); margin-bottom: 10px; }
+.racer .face img { width: 100%; height: 100%; object-fit: cover; }
+.racer .face svg { width: 62%; height: 62%; }
+.racer b { display: block; font-size: 18px; }
+.racer span { color: var(--dim); font-size: 14px; }
+.racer.locked .face { filter: grayscale(1) brightness(.55); border-style: dashed; }
+@media (max-width: 760px) { .racers { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 420px) { .racers { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- grown-ups ---------- */
+.promises { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 0; list-style: none; margin: 0; }
+.promises li { display: flex; gap: 12px; align-items: flex-start; }
+.promises .ic { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+  background: rgba(52,240,164,.14); color: var(--mint); font-weight: 900; }
+.promises b { display: block; }
+.promises span { color: var(--dim); font-size: 15px; }
+@media (max-width: 900px) { .promises { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .promises { grid-template-columns: 1fr; } }
+.note { color: var(--dim); font-size: 15px; margin-top: 18px; }
+
+/* ---------- final call + footer ---------- */
+.final { text-align: center; }
+.final .card { padding: 40px 22px; background:
+  radial-gradient(600px 300px at 50% 0%, rgba(52,240,164,.16), transparent 70%), var(--panel); }
+footer { padding: 30px 0 48px; color: var(--dim); font-size: 14px; border-top: 1px solid rgba(52,240,164,.12); }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; }
+
+/* reveal-on-scroll (progressive: content is visible without JS) */
+.js .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
+.js .reveal.in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .js .reveal { opacity: 1; transform: none; }
+}
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true"></div>
+<a class="sr" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><span class="dot" aria-hidden="true"></span>Echo Escapes</a>
+    <nav class="links" aria-label="Page">
+      <a class="hide-sm" href="#how">How it plays</a>
+      <a class="hide-sm" href="#levels">Levels</a>
+      <a href="#grown-ups">For grown-ups</a>
+      <a class="btn btn-play btn-sm" href="play/">Play</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <!-- ===================== HERO ===================== -->
+  <section class="hero" id="top">
+    <div class="wrap">
+      <div>
+        <div class="kicker">A space race for kids about 7 to 12</div>
+        <h1>Race with Echo.<br><span class="glow">Learn how computers count.</span></h1>
+        <p class="lead">Steer Echo through space, catch glowing 1s and 0s, and build numbers the way a computer does. At the finish line, you run a real line of Python.</p>
+        <div class="cta">
+          <a class="btn btn-play" href="play/">Play free in your browser</a>
+          <a class="btn btn-ghost" href="#grown-ups">For parents and teachers</a>
+        </div>
+        <ul class="badges" aria-label="The basics">
+          <li>No sign-up</li><li>No ads</li><li>Nothing to buy</li><li>Works on phones</li>
+        </ul>
+      </div>
+      <div class="hero-art">
+        <div class="frame"><img src="img/echo.webp" width="640" height="1280" alt="Echo, a small gunmetal robot in a beanie, headphones and a black ECHO hoodie, holding a laptop full of green code"></div>
+        <span class="bit b1" aria-hidden="true">1</span>
+        <span class="bit zero b2" aria-hidden="true">0</span>
+        <span class="bit b3" aria-hidden="true">1</span>
+        <div class="bubble" aria-hidden="true">101 = 5</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TRY IT ===================== -->
+  <section id="try">
+    <div class="wrap tryit-grid">
+      <div class="card reveal">
+        <div class="kicker">Try it right here</div>
+        <h2>Tap the lights to make a number</h2>
+        <p class="sub">Each light is worth a different amount. A lit light is a 1, a dark one is a 0. Add up the lit ones. That is binary.</p>
+        <div class="lights" role="group" aria-label="Binary lights">
+          <button class="light" type="button" aria-pressed="false" data-v="8"><span class="digit">0</span><span class="val">worth 8</span></button>
+          <button class="light" type="button" aria-pressed="false" data-v="4"><span class="digit">0</span><span class="val">worth 4</span></button>
+          <button class="light" type="button" aria-pressed="false" data-v="2"><span class="digit">0</span><span class="val">worth 2</span></button>
+          <button class="light" type="button" aria-pressed="false" data-v="1"><span class="digit">0</span><span class="val">worth 1</span></button>
+        </div>
+        <p class="readout" aria-live="polite"><span class="mono" id="bits">0000</span> makes <b id="num">0</b><span class="sum" id="sum">No lights on yet.</span></p>
+        <p class="goal" id="goal">Can you make <b>5</b>?</p>
+      </div>
+      <img class="reveal" src="img/kali.webp" width="480" height="480" loading="lazy" alt="Kali, a friendly blue dragon in a glowing KALI hoodie">
+    </div>
+  </section>
+
+  <!-- ===================== HOW IT PLAYS ===================== -->
+  <section id="how">
+    <div class="wrap">
+      <div class="kicker">How it plays</div>
+      <h2>Short races, one new idea at a time</h2>
+      <p class="sub">There is no game over. A wrong catch only costs a moment, and the race keeps going.</p>
+      <ol class="steps">
+        <li class="card reveal"><h3>Steer Echo</h3><p>Tap a lane, or use the arrow keys, to move through the space track.</p></li>
+        <li class="card reveal"><h3>Catch the bits</h3><p>Grab the 1s and 0s that fill your slots and build the number you need.</p></li>
+        <li class="card reveal"><h3>Answer the gates</h3><p>A quick question opens each gate. Kali the dragon hosts checkpoints along the way.</p></li>
+        <li class="card reveal"><h3>Run real Python</h3><p>At the finish, you run the code for what you just learned.<code class="code">print(int("101", 2))</code></p></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ===================== LEVELS ===================== -->
+  <section id="levels">
+    <div class="wrap">
+      <div class="kicker">Seven levels so far</div>
+      <h2>From counting to spelling to loops</h2>
+      <p class="sub">Each level adds one thing. By level 6 you are spelling words in binary, and level 7 brings in loops.</p>
+      <ol class="path">
+        <li class="reveal"><span class="n">Level 1</span><span class="t">Echo's Binary Race</span><span class="d">Slots worth 4, 2 and 1</span></li>
+        <li class="reveal"><span class="n">Level 2</span><span class="t">Meet 8</span><span class="d">A slot worth 8 joins</span></li>
+        <li class="reveal"><span class="n">Level 3</span><span class="t">Meet 16</span><span class="d">A slot worth 16 joins</span></li>
+        <li class="reveal"><span class="n">Level 4</span><span class="t">Meet 32</span><span class="d">A slot worth 32 joins</span></li>
+        <li class="reveal"><span class="n">Level 5</span><span class="t">Spell a letter</span><span class="d">Numbers become letters</span></li>
+        <li class="reveal"><span class="n">Level 6</span><span class="t">Spell a Word</span><span class="d">Letters become words</span></li>
+        <li class="reveal"><span class="n">Level 7</span><span class="t">Loops</span><span class="d">Do it again, the smart way</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ===================== RACERS ===================== -->
+  <section id="racers">
+    <div class="wrap">
+      <div class="kicker">Pick your racer</div>
+      <h2>Five racers, one save on your device</h2>
+      <p class="sub">Your racer only changes how you look on the track. Nobody gets a head start.</p>
+      <div class="racers">
+        <div class="racer reveal"><div class="face"><img src="img/echo.webp" loading="lazy" alt="" style="object-position:center 18%"></div><b>Echo</b><span>Robot with headphones</span></div>
+        <div class="racer reveal"><div class="face"><img src="img/kali.webp" loading="lazy" alt=""></div><b>Kali</b><span>Dragon who hosts checkpoints</span></div>
+        <div class="racer reveal"><div class="face" aria-hidden="true">
+          <svg viewBox="0 0 100 100"><circle cx="50" cy="52" r="34" fill="#1d2a26" stroke="#34F0A4" stroke-width="4"/><circle cx="50" cy="48" r="11" fill="#00FF88"/><rect x="47" y="8" width="6" height="12" rx="3" fill="#34F0A4"/></svg>
+        </div><b>Bit</b><span>Round bot, one light at a time</span></div>
+        <div class="racer reveal"><div class="face" aria-hidden="true">
+          <svg viewBox="0 0 100 100"><path d="M22 34 L30 12 L44 28 Z M78 34 L70 12 L56 28 Z" fill="#9B5CFF"/><circle cx="50" cy="56" r="32" fill="#2a1f45" stroke="#9B5CFF" stroke-width="4"/><circle cx="38" cy="52" r="8" fill="#8FB4FF"/><circle cx="62" cy="52" r="8" fill="#34F0A4"/></svg>
+        </div><b>Pixel</b><span>Loves colour and music</span></div>
+        <div class="racer locked reveal"><div class="face" aria-hidden="true">
+          <svg viewBox="0 0 100 100"><rect x="20" y="20" width="60" height="60" rx="10" fill="#222" stroke="#888" stroke-width="4"/><text x="50" y="62" font-family="monospace" font-size="30" text-anchor="middle" fill="#aaa">?</text></svg>
+        </div><b>Null</b><span>Unlocks when you finish every level</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== GROWN-UPS ===================== -->
+  <section id="grown-ups">
+    <div class="wrap">
+      <div class="kicker">For parents and teachers</div>
+      <h2>Built calm on purpose</h2>
+      <p class="sub">Echo Escapes is made to teach, not to keep kids hooked. These are rules we build by, not features we might add later.</p>
+      <ul class="promises">
+        <li class="card reveal"><span class="ic" aria-hidden="true">✓</span><div><b>No account</b><span>Kids pick a name for the game, and it stays on the device.</span></div></li>
+        <li class="card reveal"><span class="ic" aria-hidden="true">✓</span><div><b>No ads, no tracking</b><span>This page and the game send no data about your child anywhere.</span></div></li>
+        <li class="card reveal"><span class="ic" aria-hidden="true">✓</span><div><b>Nothing to buy</b><span>No real money, no loot boxes. Points are earned in the game and only spent there.</span></div></li>
+        <li class="card reveal"><span class="ic" aria-hidden="true">✓</span><div><b>No game over</b><span>A wrong catch never ends the race, and the gate always opens.</span></div></li>
+        <li class="card reveal"><span class="ic" aria-hidden="true">✓</span><div><b>Sound starts off</b><span>Nothing plays until your child taps the speaker button.</span></div></li>
+        <li class="card reveal"><span class="ic" aria-hidden="true">✓</span><div><b>No streaks or pressure</b><span>No daily streaks, no countdown offers, no "come back or lose it". Play when it suits you.</span></div></li>
+      </ul>
+      <p class="note">Progress is saved in the browser on the device you play on, so clearing the browser's site data starts a fresh game. The game works offline once loaded. The Python panel at the finish downloads a Python runtime the first time it is used.</p>
+    </div>
+  </section>
+
+  <!-- ===================== FINAL CALL ===================== -->
+  <section class="final">
+    <div class="wrap">
+      <div class="card reveal">
+        <h2>Ready to race?</h2>
+        <p class="sub" style="margin-inline:auto">Level 1 takes about a minute. Echo is waiting at the start line.</p>
+        <a class="btn btn-play" href="play/">Play Echo Escapes</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Echo Escapes is made by <a href="https://oasisautomate.com">Oasis Automate</a>.</span>
+    <span>No cookies. No trackers. No sign-up.</span>
+  </div>
+</footer>
+
+<script>
+/* The page works without this script. It only adds the binary toy and the scroll fade-in.
+   It stores nothing and sends nothing. */
+document.documentElement.classList.add('js');
+
+/* ---- binary lights toy ---- */
+(function () {
+  const lights = Array.from(document.querySelectorAll('.light'));
+  const bitsEl = document.getElementById('bits');
+  const numEl = document.getElementById('num');
+  const sumEl = document.getElementById('sum');
+  const goalEl = document.getElementById('goal');
+  const goals = [5, 9, 12, 15, 6, 10, 3, 13];  // small, friendly targets; all reachable with 8/4/2/1
+  let gi = 0;
+
+  function render() {
+    let n = 0; const parts = []; let bits = '';
+    lights.forEach(l => {
+      const on = l.getAttribute('aria-pressed') === 'true';
+      const v = +l.dataset.v;
+      l.querySelector('.digit').textContent = on ? '1' : '0';
+      bits += on ? '1' : '0';
+      if (on) { n += v; parts.push(v); }
+    });
+    bitsEl.textContent = bits;
+    numEl.textContent = n;
+    sumEl.textContent = parts.length ? parts.join(' + ') + ' = ' + n : 'No lights on yet.';
+    const target = goals[gi % goals.length];
+    if (n === target) {
+      goalEl.classList.add('win');
+      goalEl.innerHTML = 'You made <b>' + target + '</b>! That is ' + bits + ' in binary. <button class="btn btn-ghost btn-sm" type="button" id="next">Try another</button>';
+      document.getElementById('next').onclick = () => {
+        gi++; lights.forEach(l => l.setAttribute('aria-pressed', 'false'));
+        goalEl.classList.remove('win'); render();
+      };
+    } else {
+      goalEl.classList.remove('win');
+      goalEl.innerHTML = 'Can you make <b>' + target + '</b>?';
+    }
+  }
+  lights.forEach(l => l.addEventListener('click', () => {
+    l.setAttribute('aria-pressed', l.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    render();
+  }));
+  render();
+})();
+
+/* ---- fade sections in as they scroll into view ---- */
+(function () {
+  const els = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window)) { els.forEach(e => e.classList.add('in')); return; }
+  const io = new IntersectionObserver(entries => entries.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  }), { rootMargin: '0px 0px -8% 0px' });
+  els.forEach(e => io.observe(e));
+})();
+
+/* ---- PWA: offline copy of this page (same-origin files only) ---- */
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
