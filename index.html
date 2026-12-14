@@ -23,6 +23,7 @@
     4e/4f. PLAYER ..... name + run count (local only) and the name + 5-racer setup screen.
     4h. TEAM BUILD .... bonus: 2 players share one screen and build numbers together (own screen).
     4i. SECRET MESSAGE  bonus: decode a hidden word from 1s and 0s, letter by letter (own screen).
+    4j/4k. MIRROR MAZE + SANDBOX  bonus: spot/build palindromes; free play with the 7 lights (own screens).
     4g. SAVE/LOAD ..... one local save slot: autosave (every grant/run already saves itself),
                         a manual Save button and a "welcome back" screen on relaunch.
     5. INPUT .......... keyboard + touch. Only says "which lane" and "which key".
@@ -363,6 +364,7 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
 .sm-read { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; color: var(--dim); margin-bottom: 6px; }
 .sm-read b { font: 900 28px var(--mono); color: var(--ink); }
 .sm-word { margin: 4px 0 8px; font: 900 30px var(--mono); letter-spacing: 0.18em; color: var(--green); word-break: break-all; }
+.sm-py { margin: 4px 0 10px; padding: 8px 10px; font: 800 15px/1.4 var(--mono); color: #C9FFE6; background: #050807; border-left: 4px solid var(--mint); white-space: pre-wrap; word-break: break-word; }
 </style>
 </head>
 <body>
@@ -428,6 +430,8 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
       <div id="title-levels"></div>
       <button id="btn-team" class="btn big" type="button" style="margin-top:10px">Bonus: Team Build (2 players, 1 screen)</button>
       <button id="btn-secret" class="btn big" type="button" style="margin-top:10px">Bonus: Secret Message (decode a word)</button>
+      <button id="btn-mirror" class="btn big" type="button" style="margin-top:10px">Bonus: Mirror Maze (spot the mirrors)</button>
+      <button id="btn-sandbox" class="btn big" type="button" style="margin-top:10px">Bonus: Sandbox (just play)</button>
       <button id="btn-inventory" class="btn ghost" type="button">My rewards</button>
       <button id="btn-save" class="btn ghost" type="button">Save game</button>
       <p id="save-status" class="note small" role="status" aria-live="polite" hidden></p>
@@ -581,6 +585,50 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
         <button id="secret-again" class="btn primary" type="button" hidden>Another word</button>
       </div>
       <button id="secret-back" class="btn ghost" type="button">Back to menu</button>
+    </div>
+  </section>
+
+  <!-- Bonus: Mirror Maze. A "mirror" pattern reads the same forwards and backwards (1001001).
+       First spot the mirror among three, then build mirror numbers on the 7 lights. Nothing to lose. -->
+  <section id="screen-mirror" class="overlay" hidden aria-labelledby="mirror-h">
+    <div class="card sm-card">
+      <p class="kicker" id="mirror-kicker">Bonus &middot; Mirror Maze</p>
+      <h2 id="mirror-h">Mirror Maze</h2>
+      <p id="mirror-intro" class="lead"></p>
+      <div id="mirror-spot" hidden>
+        <div id="mirror-options" class="sm-menu" role="group" aria-label="Which pattern is a mirror?"></div>
+      </div>
+      <div id="mirror-build" hidden>
+        <div class="team-target"><div><span class="lbl">MAKE</span> <b id="mirror-target">0</b></div><div class="team-sum">Pattern: <b id="mirror-pattern" style="font-size:20px">0000000</b></div></div>
+        <div class="sm-mine" id="mirror-mine"></div>
+        <div class="sm-read"><span>Number: <b id="mirror-num">0</b></span></div>
+      </div>
+      <p id="mirror-status" class="feedback" role="status" aria-live="polite"></p>
+      <p id="mirror-tip" class="says" hidden></p>
+      <div class="row">
+        <button id="mirror-tip-btn" class="btn ghost" type="button" hidden>Need a tip?</button>
+        <button id="mirror-next" class="btn primary" type="button" hidden>Next</button>
+        <button id="mirror-again" class="btn primary" type="button" hidden>Play again</button>
+      </div>
+      <button id="mirror-back" class="btn ghost" type="button">Back to menu</button>
+    </div>
+  </section>
+
+  <!-- Bonus: Sandbox. No goals, no score: flip the 7 lights and see the number, the character and the Python. -->
+  <section id="screen-sandbox" class="overlay" hidden aria-labelledby="sandbox-h">
+    <div class="card sm-card">
+      <p class="kicker">Bonus &middot; Sandbox</p>
+      <h2 id="sandbox-h">Sandbox</h2>
+      <p class="lead">No goals here. Flip the lights and see what you can make!</p>
+      <div class="sm-mine" id="sandbox-mine"></div>
+      <div class="sm-read"><span>Binary: <b id="sandbox-bin" style="font-size:20px">0000000</b></span><span>Number: <b id="sandbox-num">0</b></span></div>
+      <div class="sm-read"><span>Character: <b id="sandbox-char">-</b></span></div>
+      <pre id="sandbox-py" class="sm-py" aria-label="The Python for this number"></pre>
+      <div class="row">
+        <button id="sandbox-random" class="btn" type="button">Surprise me</button>
+        <button id="sandbox-clear" class="btn ghost" type="button">Clear</button>
+      </div>
+      <button id="sandbox-back" class="btn ghost" type="button">Back to menu</button>
     </div>
   </section>
 
@@ -2551,6 +2599,201 @@ const SecretMsg = {
   },
 };
 SecretMsg.init();
+
+/* ===================== 4j. BONUS: MIRROR MAZE =====================
+   A "mirror" pattern reads the same forwards and backwards (1001001). Three "spot the mirror"
+   questions, then four "build a mirror number" rounds on the 7 lights. Nothing to lose: a miss
+   just says what to look at. Own screen, no network; the engine and game loop are untouched.   */
+const MirrorRules = {
+  places: [64, 32, 16, 8, 4, 2, 1],
+  POINTS: 10,                                   // once per play-through, for taking part
+  isMirror(bits) { const s = [...bits].join(''); return s === [...s].reverse().join(''); },
+  patternOf(n) { return n.toString(2).padStart(7, '0'); },
+  spot: [                                       // exactly one mirror in each row
+    { options: ['1001001', '1001011', '1100100'], answer: 0 },
+    { options: ['1100110', '1011101', '1011001'], answer: 1 },
+    { options: ['1110011', '1010100', '1110111'], answer: 2 },
+  ],
+  build: [65, 73, 99, 85],                      // every one of these reads the same both ways
+  // Compare the left 3 lights with the right 3 read backwards; the middle light is its own mirror.
+  hint(bits) {
+    const s = [...bits].join(''), left = s.slice(0, 3), right = [...s.slice(4)].reverse().join('');
+    return left === right ? '' : `The left side is ${left}. The right side, read backwards, is ${right}. A mirror needs them to match.`;
+  },
+};
+const MirrorMaze = {
+  step: 0, on: [], won: false, session: '',
+  total() { return MirrorRules.spot.length + MirrorRules.build.length; },
+  init() {
+    MirrorRules.places.forEach((pl, i) => {
+      const c = document.createElement('button');
+      c.type = 'button'; c.className = 'sm-cell'; c.dataset.i = String(i);
+      c.addEventListener('click', () => this.toggle(i));
+      $('mirror-mine').append(c);
+    });
+    $('btn-mirror').addEventListener('click', () => this.open());
+    $('mirror-back').addEventListener('click', () => this.close());
+    $('mirror-next').addEventListener('click', () => this.next());
+    $('mirror-again').addEventListener('click', () => this.open());
+    $('mirror-tip-btn').addEventListener('click', () => this.showTip());
+  },
+  open() {
+    this.step = 0; this.session = `${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+    UI.hide('screen-title'); UI.show('screen-mirror'); $('screen-mirror').scrollTop = 0;
+    this.show();
+  },
+  close() { UI.hide('screen-mirror'); UI.show('screen-title'); $('btn-mirror').focus(); },
+  show() {
+    this.won = false; this.on = MirrorRules.places.map(() => false);
+    $('mirror-tip').hidden = true; $('mirror-next').hidden = true; $('mirror-again').hidden = true;
+    $('mirror-status').textContent = '';
+    $('mirror-h').textContent = 'Mirror Maze';
+    $('mirror-kicker').textContent = `Bonus · Mirror Maze · ${this.step + 1} of ${this.total()}`;
+    if (this.step < MirrorRules.spot.length) {
+      $('mirror-intro').textContent = this.step === 0
+        ? 'A mirror pattern reads the same forwards and backwards, like 101. Which pattern is a mirror?'
+        : 'Which one is a mirror?';
+      $('mirror-spot').hidden = false; $('mirror-build').hidden = true; $('mirror-tip-btn').hidden = false;
+      const box = $('mirror-options'); box.replaceChildren();
+      MirrorRules.spot[this.step].options.forEach((pat, i) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.dataset.i = String(i);
+        b.style.fontFamily = 'var(--mono)'; b.style.fontSize = '20px';
+        b.textContent = pat; b.setAttribute('aria-label', 'Pattern ' + [...pat].join(' '));
+        b.addEventListener('click', () => this.choose(i));
+        box.append(b);
+      });
+    } else {
+      $('mirror-intro').textContent = this.step === MirrorRules.spot.length
+        ? 'Now build your own! Switch lights on to make the number, and watch it turn into a mirror.'
+        : 'Another mirror number to build!';
+      $('mirror-spot').hidden = true; $('mirror-build').hidden = false; $('mirror-tip-btn').hidden = false;
+      this.render();
+    }
+  },
+  choose(i) {
+    const r = MirrorRules.spot[this.step];
+    if (i === r.answer) {
+      Sound.play('done');
+      const pat = r.options[i];
+      $('mirror-status').textContent = `Yes! ${pat} reads the same backwards: ${[...pat].reverse().join('')}.`;
+      document.querySelectorAll('#mirror-options button').forEach((b) => { b.disabled = true; });
+      $('mirror-tip-btn').hidden = true; this.ready();
+    } else {
+      Sound.play('toggle');
+      const pat = r.options[i];
+      $('mirror-status').textContent = `Not quite: ${pat} backwards is ${[...pat].reverse().join('')}, which is different. Try another one!`;
+    }
+  },
+  target() { return MirrorRules.build[this.step - MirrorRules.spot.length]; },
+  toggle(i) {
+    if (this.won) return;
+    this.on[i] = !this.on[i]; Sound.play('toggle'); this.render();
+    if (MirrorRules.places.reduce((t, pl, k) => t + (this.on[k] ? pl : 0), 0) === this.target()) this.win();
+  },
+  render() {
+    if ($('mirror-build').hidden) return;
+    const num = MirrorRules.places.reduce((t, pl, i) => t + (this.on[i] ? pl : 0), 0), bits = this.on.map((b) => (b ? '1' : '0')).join('');
+    $('mirror-target').textContent = String(this.target());
+    $('mirror-num').textContent = String(num); $('mirror-pattern').textContent = bits;
+    document.querySelectorAll('#mirror-mine .sm-cell').forEach((c) => {
+      const i = Number(c.dataset.i);
+      c.setAttribute('aria-pressed', String(!!this.on[i]));
+      c.setAttribute('aria-label', `The ${MirrorRules.places[i]} light, ${this.on[i] ? 'on' : 'off'}`);
+      c.disabled = this.won;
+      c.replaceChildren(document.createTextNode(this.on[i] ? '1' : '0'));
+      const small = document.createElement('small'); small.textContent = String(MirrorRules.places[i]); c.append(small);
+    });
+    if (!this.won) {
+      const st = num === this.target() ? '' : num < this.target() ? `You have ${num}. ${this.target() - num} more to go.` : `You have ${num}. That is ${num - this.target()} too many. Try switching a light off.`;
+      $('mirror-status').textContent = st;
+    }
+  },
+  showTip() {
+    if (this.step < MirrorRules.spot.length) {
+      $('mirror-tip').textContent = 'Read each pattern forwards, then backwards. If both ways give the same digits, it is a mirror.';
+    } else {
+      const t = this.target(), pat = MirrorRules.patternOf(t);
+      $('mirror-tip').textContent = `${t} = ${MirrorRules.places.filter((pl, i) => pat[i] === '1').join(' + ')}. Switch those lights on and you will see the mirror.`;
+    }
+    $('mirror-tip').hidden = false;
+  },
+  win() {
+    this.won = true; Sound.play('done'); this.render();
+    const pat = MirrorRules.patternOf(this.target());
+    $('mirror-status').textContent = `${this.target()} is ${pat}. It reads the same backwards. A mirror!`;
+    $('mirror-tip-btn').hidden = true; this.ready();
+  },
+  ready() {
+    const last = this.step >= this.total() - 1;
+    $('mirror-next').textContent = last ? 'Finish' : 'Next';
+    $('mirror-next').hidden = false; $('mirror-next').focus();
+  },
+  next() {
+    if (this.step >= this.total() - 1) return this.finish();
+    this.step++; this.show();
+  },
+  finish() {
+    Sound.play('yay'); UI.confetti();
+    if (Progress.grant(`mirror:${this.session}`, MirrorRules.POINTS)) {
+      UI.updatePointsLabel();
+      if (Progress.checkMilestones().length) Sound.play('reward');
+    }
+    $('mirror-kicker').textContent = 'Bonus complete';
+    $('mirror-h').textContent = 'You found the mirrors!';
+    $('mirror-intro').textContent = 'Patterns that read the same both ways are called palindromes. Words can be palindromes too, like LEVEL!';
+    $('mirror-spot').hidden = true; $('mirror-build').hidden = true; $('mirror-next').hidden = true;
+    $('mirror-tip').hidden = true; $('mirror-tip-btn').hidden = true;
+    $('mirror-again').hidden = false; $('mirror-again').focus();
+    $('mirror-status').textContent = `Nice work! +${MirrorRules.POINTS} points.`;
+  },
+};
+MirrorMaze.init();
+
+/* ===================== 4k. BONUS: SANDBOX =====================
+   No goals, no score, nothing saved: flip the 7 lights and see the number, the character it
+   stands for, and the Python that says the same thing. Own screen; no network.            */
+const SandboxRules = {
+  places: [64, 32, 16, 8, 4, 2, 1],
+  numberOf(on) { return this.places.reduce((t, pl, i) => t + (on[i] ? pl : 0), 0); },
+  // Printable characters are 32-126. Everything else has no character to show.
+  charOf(n) { return n >= 33 && n <= 126 ? String.fromCharCode(n) : n === 32 ? 'space' : ''; },
+  pythonOf(n) {
+    const bin = n.toString(2).padStart(7, '0');
+    return n >= 32 && n <= 126 ? `print(int("${bin}", 2))\nprint(chr(${n}))` : `print(int("${bin}", 2))`;
+  },
+};
+const Sandbox = {
+  on: [],
+  init() {
+    SandboxRules.places.forEach((pl, i) => {
+      const c = document.createElement('button');
+      c.type = 'button'; c.className = 'sm-cell'; c.dataset.i = String(i);
+      c.addEventListener('click', () => { this.on[i] = !this.on[i]; Sound.play('toggle'); this.render(); });
+      $('sandbox-mine').append(c);
+    });
+    $('btn-sandbox').addEventListener('click', () => this.open());
+    $('sandbox-back').addEventListener('click', () => this.close());
+    $('sandbox-clear').addEventListener('click', () => { this.on = SandboxRules.places.map(() => false); this.render(); });
+    $('sandbox-random').addEventListener('click', () => { this.on = SandboxRules.places.map(() => Math.random() < 0.5); this.render(); });
+  },
+  open() { UI.hide('screen-title'); UI.show('screen-sandbox'); $('screen-sandbox').scrollTop = 0; this.on = SandboxRules.places.map(() => false); this.render(); },
+  close() { UI.hide('screen-sandbox'); UI.show('screen-title'); $('btn-sandbox').focus(); },
+  render() {
+    const n = SandboxRules.numberOf(this.on);
+    $('sandbox-bin').textContent = n.toString(2).padStart(7, '0');
+    $('sandbox-num').textContent = String(n);
+    $('sandbox-char').textContent = SandboxRules.charOf(n) || '(no character)';
+    $('sandbox-py').textContent = SandboxRules.pythonOf(n);
+    document.querySelectorAll('#sandbox-mine .sm-cell').forEach((c) => {
+      const i = Number(c.dataset.i);
+      c.setAttribute('aria-pressed', String(!!this.on[i]));
+      c.setAttribute('aria-label', `The ${SandboxRules.places[i]} light, ${this.on[i] ? 'on' : 'off'}`);
+      c.replaceChildren(document.createTextNode(this.on[i] ? '1' : '0'));
+      const small = document.createElement('small'); small.textContent = String(SandboxRules.places[i]); c.append(small);
+    });
+  },
+};
+Sandbox.init();
 
 /* ===================== 5. INPUT =====================
    Turns keys and touches into two simple things: "which lane does the player want"
