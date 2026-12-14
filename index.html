@@ -21,6 +21,7 @@
     3. LEVELS ......... the level registry. Levels 1-9 are built.
     4. SOUND .......... synth sound effects + a music loop. Off until the player turns it on.
     4e/4f. PLAYER ..... name + run count (local only) and the name + 5-racer setup screen.
+    4h. TEAM BUILD .... bonus: 2 players share one screen and build numbers together (own screen).
     4g. SAVE/LOAD ..... one local save slot: autosave (every grant/run already saves itself),
                         a manual Save button and a "welcome back" screen on relaunch.
     5. INPUT .......... keyboard + touch. Only says "which lane" and "which key".
@@ -322,6 +323,26 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
 @media (prefers-reduced-motion: reduce) {
   #world.shake, .slot.next .bit { animation: none; }
 }
+
+/* ---- Bonus: Team Build (2 players, 1 screen). Colour is never the only signal: every light says ON or OFF. ---- */
+.team-target { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 6px 0 10px; }
+#team-target { font: 900 56px/1 var(--mono); color: var(--green); text-shadow: 0 0 14px rgba(0, 255, 136, 0.45); }
+.team-sum { font-size: 16px; color: var(--dim); }
+.team-sum b { font: 900 26px var(--mono); color: var(--ink); }
+.team-panels { display: grid; gap: 10px; margin-bottom: 10px; }
+.team-panel { --pc: #FFD166; border: 2px solid var(--pc); border-radius: 16px; padding: 8px 10px 10px; }
+.team-panel.p2 { --pc: #7CF7FF; }
+.team-panel h3 { margin: 0 0 6px; font-size: 15px; color: var(--pc); }
+.team-slots { display: flex; gap: 8px; }
+.team-slot {
+  flex: 1 1 0; min-width: 0; min-height: 66px; border-radius: 12px; border: 2px solid var(--pc); background: #050807; color: var(--ink);
+  font: 900 24px var(--mono); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; touch-action: manipulation;
+}
+.team-slot small { font: 800 12px var(--sans); letter-spacing: 0.08em; color: var(--dim); }
+.team-slot[aria-pressed="true"] { background: var(--pc); color: #04140c; box-shadow: 0 0 14px var(--pc); }
+.team-slot[aria-pressed="true"] small { color: #04140c; }
+.team-slot:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.team-slot:disabled { cursor: default; }
 </style>
 </head>
 <body>
@@ -385,6 +406,7 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
       </div>
       <button id="btn-play" class="btn primary big" type="button">Play</button>
       <div id="title-levels"></div>
+      <button id="btn-team" class="btn big" type="button" style="margin-top:10px">Bonus: Team Build (2 players, 1 screen)</button>
       <button id="btn-inventory" class="btn ghost" type="button">My rewards</button>
       <button id="btn-save" class="btn ghost" type="button">Save game</button>
       <p id="save-status" class="note small" role="status" aria-live="polite" hidden></p>
@@ -479,6 +501,37 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
       <div class="choices" id="story-choices"></div>
       <p id="story-reply" class="feedback" role="status"></p>
       <button id="story-go" class="btn primary big" type="button" hidden>Keep going</button>
+    </div>
+  </section>
+
+  <!-- Bonus: Team Build. Two kids share one screen. Each owns some of the lights, and the
+       number only comes out right when they build it TOGETHER. No score, no winner, no network. -->
+  <section id="screen-team" class="overlay" hidden aria-labelledby="team-h">
+    <div class="card">
+      <p class="kicker" id="team-kicker">Bonus &middot; 2 players, 1 screen</p>
+      <h2 id="team-h">Team Build</h2>
+      <p id="team-intro" class="lead">Player 1 and Player 2 each control some of the lights. Talk to each other, and build the number together!</p>
+      <div class="team-target">
+        <div><span class="lbl">MAKE</span> <b id="team-target">0</b></div>
+        <div class="team-sum">Together: <b id="team-sum">0</b></div>
+      </div>
+      <div class="team-panels">
+        <div class="team-panel p1" role="group" aria-label="Player 1 lights">
+          <h3>Player 1</h3>
+          <div class="team-slots" id="team-slots-1"></div>
+        </div>
+        <div class="team-panel p2" role="group" aria-label="Player 2 lights">
+          <h3>Player 2</h3>
+          <div class="team-slots" id="team-slots-2"></div>
+        </div>
+      </div>
+      <p id="team-status" class="feedback" role="status" aria-live="polite"></p>
+      <p id="team-tip" class="says" hidden></p>
+      <div class="row">
+        <button id="team-tip-btn" class="btn ghost" type="button">Need a tip?</button>
+        <button id="team-next" class="btn primary" type="button" hidden>Next round</button>
+      </div>
+      <button id="team-back" class="btn ghost" type="button">Back to menu</button>
     </div>
   </section>
 
@@ -2082,6 +2135,122 @@ const PlayerSetup = {
   },
 };
 
+
+/* ===================== 4h. BONUS: TEAM BUILD (2 players, 1 screen) =====================
+   Co-op, not versus: two kids share one device. Player 1 owns the 64, 16, 4 and 1 lights,
+   Player 2 owns 32, 8 and 2. Every round needs BOTH players, so they have to talk. No timer,
+   no scoring against each other, nobody loses, and both always get the same ending.
+   No network and no names: it is just two people at one screen. It is its own screen, so it
+   does not touch the locked race engine (sections 1, 2, 2b, 2c) or the game loop.        */
+const TeamRules = {
+  places: [64, 32, 16, 8, 4, 2, 1],
+  ownerOf(place) { return [64, 16, 4, 1].includes(place) ? 1 : 2; },
+  targets: [6, 11, 37, 74, 127],               // each one needs lights from both players
+  POINTS_PER_ROUND: 10,                        // for taking part; shared; the same for everyone
+  sum(on) { return this.places.reduce((t, pl, i) => t + (on[i] ? pl : 0), 0); },
+  // "low" = keep going, "high" = too many (switch one off), "win" = made it.
+  status(target, sum) {
+    if (sum === target) return { state: 'win', diff: 0 };
+    return sum < target ? { state: 'low', diff: target - sum } : { state: 'high', diff: sum - target };
+  },
+  // Which places the target needs, split by owner: { 1: [4, 1], 2: [2] }.
+  needs(target) {
+    const out = { 1: [], 2: [] }; let left = target;
+    for (const pl of this.places) if (left >= pl) { out[this.ownerOf(pl)].push(pl); left -= pl; }
+    return out;
+  },
+  bothNeeded(target) { const n = this.needs(target); return n[1].length > 0 && n[2].length > 0; },
+};
+const TeamBuild = {
+  round: 0, on: [], won: false, session: '',
+  init() {
+    TeamRules.places.forEach((pl, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'team-slot'; b.dataset.i = String(i); b.dataset.place = String(pl);
+      b.addEventListener('click', () => this.toggle(i));
+      $('team-slots-' + TeamRules.ownerOf(pl)).append(b);
+    });
+    $('btn-team').addEventListener('click', () => this.open());
+    $('team-back').addEventListener('click', () => this.close());
+    $('team-next').addEventListener('click', () => this.next());
+    $('team-tip-btn').addEventListener('click', () => this.showTip());
+  },
+  open() {
+    this.round = 0; this.session = `${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+    UI.hide('screen-title'); UI.show('screen-team'); $('screen-team').scrollTop = 0;
+    this.startRound();
+  },
+  close() { UI.hide('screen-team'); UI.show('screen-title'); $('btn-team').focus(); },
+  startRound() {
+    this.on = TeamRules.places.map(() => false); this.won = false;
+    $('team-tip').hidden = true; $('team-next').hidden = true; $('team-tip-btn').hidden = false;
+    $('team-kicker').textContent = `Bonus · Round ${this.round + 1} of ${TeamRules.targets.length}`;
+    $('team-h').textContent = 'Team Build';
+    $('team-intro').textContent = this.round === 0
+      ? 'Player 1 and Player 2 each control some of the lights. Talk to each other, and build the number together!'
+      : 'New number! Tell your partner which lights you think are needed.';
+    this.render();
+  },
+  toggle(i) {
+    if (this.won) return;
+    this.on[i] = !this.on[i];
+    Sound.play('toggle');
+    this.render();
+    if (TeamRules.status(TeamRules.targets[this.round], TeamRules.sum(this.on)).state === 'win') this.win();
+  },
+  render() {
+    const target = TeamRules.targets[this.round], sum = TeamRules.sum(this.on);
+    $('team-target').textContent = String(target);
+    $('team-sum').textContent = String(sum);
+    document.querySelectorAll('#screen-team .team-slot').forEach((b) => {
+      const i = Number(b.dataset.i), pl = TeamRules.places[i], owner = TeamRules.ownerOf(pl);
+      b.setAttribute('aria-pressed', String(!!this.on[i]));
+      b.setAttribute('aria-label', `Player ${owner}, the ${pl} light, ${this.on[i] ? 'on' : 'off'}`);
+      b.disabled = this.won;
+      b.replaceChildren(document.createTextNode(String(pl)));
+      const small = document.createElement('small'); small.textContent = this.on[i] ? 'ON' : 'OFF'; b.append(small);
+    });
+    const st = TeamRules.status(target, sum);
+    $('team-status').textContent = st.state === 'win' ? `${target}! You built it together!`
+      : st.state === 'low' ? `Together you have ${sum}. ${st.diff} more to go. Talk to each other!`
+      : `Together you have ${sum}. That is ${st.diff} too many. Try switching a light off.`;
+  },
+  // An optional tip, never forced: says who needs which lights.
+  showTip() {
+    const target = TeamRules.targets[this.round], n = TeamRules.needs(target);
+    const who = (k) => n[k].length ? n[k].join(' and ') : 'nothing';
+    $('team-tip').textContent = `${target} = ${[...n[1], ...n[2]].sort((a, b) => b - a).join(' + ')}. Player 1 needs the ${who(1)}. Player 2 needs the ${who(2)}.`;
+    $('team-tip').hidden = false;
+  },
+  win() {
+    this.won = true;
+    Sound.play('done');
+    // Points for taking part: the same for the whole team, once per round per play-through.
+    if (Progress.grant(`team:${this.session}:${this.round}`, TeamRules.POINTS_PER_ROUND)) {
+      UI.updatePointsLabel();
+      if (Progress.checkMilestones().length) Sound.play('reward');
+    }
+    this.render();
+    const last = this.round >= TeamRules.targets.length - 1;
+    $('team-tip-btn').hidden = true;
+    $('team-next').textContent = last ? 'Finish' : 'Next round';
+    $('team-next').hidden = false; $('team-next').focus();
+  },
+  next() {
+    if (this.round >= TeamRules.targets.length - 1) return this.finish();
+    this.round++; this.startRound();
+  },
+  finish() {
+    Sound.play('yay'); UI.confetti();
+    $('team-kicker').textContent = 'Bonus complete';
+    $('team-h').textContent = 'You did it as a team!';
+    $('team-intro').textContent = 'Five numbers, built together. Neither of you could do it alone, and that is what teamwork is. High five!';
+    $('team-next').hidden = true; $('team-tip').hidden = true; $('team-tip-btn').hidden = true;
+    $('team-status').textContent = `Team bonus: +${TeamRules.POINTS_PER_ROUND * TeamRules.targets.length} points for the two of you.`;
+    $('team-back').focus();
+  },
+};
+TeamBuild.init();
 
 /* ===================== 5. INPUT =====================
    Turns keys and touches into two simple things: "which lane does the player want"
