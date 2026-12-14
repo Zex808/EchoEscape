@@ -60,8 +60,8 @@ No payments, no real-world redemption, nothing bought with real money - every nu
 | To change | Go to |
 | --- | --- |
 | Round length, points, penalties, questions, the Python lesson | `2. LEVEL 1 RULES` |
-| Which levels exist | `3. LEVELS` (Levels 1-9 are built: Echo's Binary Race, Meet 8, Meet 16, Meet 32, Spell a letter, Spell a Word, Loops, Fork in the Road, Boxes for Stuff.) |
-| Levels 3-9 content (gates, makes, Kali, Python) | `2d. LEVELS 3-9` |
+| Which levels exist | `3. LEVELS` (Levels 1-10 are built: Echo's Binary Race, Meet 8, Meet 16, Meet 32, Spell a letter, Spell a Word, Loops, Fork in the Road, Boxes for Stuff, Say Your Name.) |
+| Levels 3-10 content (gates, makes, Kali, Python) | `2d. LEVELS 3-10` |
 | Level 2 content (questions, makes, Kali's story, Python) | `2c. LEVEL 2` |
 | The beat-script template every later level uses | `2b. BEAT LEVEL TEMPLATE` |
 | Sounds | `4. SOUND` |
@@ -89,6 +89,8 @@ No payments, no real-world redemption, nothing bought with real money - every nu
 `test/level8.spec.cjs` covers Level 8 (Fork in the Road): same seven slots, three numbers (40, 70, 25) and the first `if / else` - is the 64 slot lit? The check-it line requires a real `if number >= 64:` plus `else:` and one of the two expected printed lines, plus rules simulation, per-number coach lines, and 360px phone layout.
 
 `test/level9.spec.cjs` covers Level 9 (Boxes for Stuff): same seven slots, three numbers (10, 5, 15 = 10 + 5) and the first variables. The check-it line requires two boxes holding 10 and 5, a third box that adds them, and 15 printed (typing `print(15)` does not count), plus rules simulation, per-number coach lines, and 360px phone layout.
+
+`test/level10.spec.cjs` covers Level 10 (Say Your Name): Echo spells the player's own saved name (first 5 letters, A-Z only; empty or letterless names fall back to ECHO). `applyName()` rebuilds the script, Python, Kali story and end text from the name in the level's `prepare` hook, so the engine just sees an ordinary beat script. Tests cover messy names (digits, accents, markup, null), the loop + variable + if/else check-it line, per-letter coach lines, and 360px layout with a long name. The name never leaves the device.
 
 `test/saveload.spec.cjs` (Playwright, run with `node test/saveload.spec.cjs`) covers the save/load system and the racer picker: no welcome-back screen for a brand-new player, the welcome-back screen's summary/Continue/Start-a-new-game (confirm accepted and declined) for a returning one, the manual Save button, autosave with no button pressed, the 5 racers offered with Null locked/unlocked by `allLevelsComplete()` (not points), a racer choice surviving a reload, 360px layout for both new screens, and that Level 1 always races as Echo regardless of the saved pick.
 
