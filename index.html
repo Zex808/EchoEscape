@@ -22,6 +22,7 @@
     4. SOUND .......... synth sound effects + a music loop. Off until the player turns it on.
     4e/4f. PLAYER ..... name + run count (local only) and the name + 5-racer setup screen.
     4h. TEAM BUILD .... bonus: 2 players share one screen and build numbers together (own screen).
+    4i. SECRET MESSAGE  bonus: decode a hidden word from 1s and 0s, letter by letter (own screen).
     4g. SAVE/LOAD ..... one local save slot: autosave (every grant/run already saves itself),
                         a manual Save button and a "welcome back" screen on relaunch.
     5. INPUT .......... keyboard + touch. Only says "which lane" and "which key".
@@ -343,6 +344,25 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
 .team-slot[aria-pressed="true"] small { color: #04140c; }
 .team-slot:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .team-slot:disabled { cursor: default; }
+
+/* ---- Bonus: Secret Message. 1s and 0s are written as digits, so colour is never the only signal. ---- */
+.sm-card { padding-left: 12px; padding-right: 12px; }
+.sm-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0 10px; }
+.sm-menu .btn { min-height: 52px; }
+.sm-target, .sm-mine { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 0 0 8px; }
+.sm-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 10px; border: 2px solid var(--line); background: #050807; min-height: 56px; padding: 2px 0; font: 900 24px var(--mono); color: var(--ink); }
+.sm-cell small { font: 800 11px var(--sans); color: var(--dim); }
+.sm-target .sm-cell { min-height: 54px; border-color: #C08CFF; }
+.sm-target .sm-cell.on { background: #C08CFF; color: #14061f; }
+.sm-target .sm-cell.on small { color: #14061f; }
+.sm-mine .sm-cell { cursor: pointer; touch-action: manipulation; border-color: var(--mint); }
+.sm-mine .sm-cell[aria-pressed="true"] { background: var(--mint); color: #04140c; box-shadow: 0 0 12px rgba(52, 240, 164, 0.6); }
+.sm-mine .sm-cell[aria-pressed="true"] small { color: #04140c; }
+.sm-mine .sm-cell:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.sm-mine .sm-cell:disabled { cursor: default; }
+.sm-read { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; color: var(--dim); margin-bottom: 6px; }
+.sm-read b { font: 900 28px var(--mono); color: var(--ink); }
+.sm-word { margin: 4px 0 8px; font: 900 30px var(--mono); letter-spacing: 0.18em; color: var(--green); word-break: break-all; }
 </style>
 </head>
 <body>
@@ -407,6 +427,7 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
       <button id="btn-play" class="btn primary big" type="button">Play</button>
       <div id="title-levels"></div>
       <button id="btn-team" class="btn big" type="button" style="margin-top:10px">Bonus: Team Build (2 players, 1 screen)</button>
+      <button id="btn-secret" class="btn big" type="button" style="margin-top:10px">Bonus: Secret Message (decode a word)</button>
       <button id="btn-inventory" class="btn ghost" type="button">My rewards</button>
       <button id="btn-save" class="btn ghost" type="button">Save game</button>
       <p id="save-status" class="note small" role="status" aria-live="polite" hidden></p>
@@ -532,6 +553,34 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
         <button id="team-next" class="btn primary" type="button" hidden>Next round</button>
       </div>
       <button id="team-back" class="btn ghost" type="button">Back to menu</button>
+    </div>
+  </section>
+
+  <!-- Bonus: Secret Message. Decode a hidden word letter by letter: copy the secret 1s and 0s
+       onto your own lights, watch the number and the letter appear. Words come from a fixed safe
+       list (no free typing), nothing is sent anywhere, and there is nothing to lose. -->
+  <section id="screen-secret" class="overlay" hidden aria-labelledby="secret-h">
+    <div class="card sm-card">
+      <p class="kicker" id="secret-kicker">Bonus &middot; Secret Message</p>
+      <h2 id="secret-h">Secret Message</h2>
+      <p id="secret-intro" class="lead">Computers hide letters inside 1s and 0s. Pick a secret word, then crack it one letter at a time!</p>
+      <div id="secret-menu" class="sm-menu" role="group" aria-label="Pick a secret word"></div>
+      <div id="secret-play" hidden>
+        <p class="lbl">Secret code</p>
+        <div class="sm-target" id="secret-target" role="img"></div>
+        <p class="lbl">Your lights: copy the code</p>
+        <div class="sm-mine" id="secret-mine"></div>
+        <div class="sm-read"><span>Number: <b id="secret-num">0</b></span><span>Letter: <b id="secret-letter">?</b></span></div>
+        <p class="sm-word" id="secret-word" aria-live="polite"></p>
+      </div>
+      <p id="secret-status" class="feedback" role="status" aria-live="polite"></p>
+      <p id="secret-tip" class="says" hidden></p>
+      <div class="row">
+        <button id="secret-tip-btn" class="btn ghost" type="button" hidden>Need a tip?</button>
+        <button id="secret-next" class="btn primary" type="button" hidden>Next letter</button>
+        <button id="secret-again" class="btn primary" type="button" hidden>Another word</button>
+      </div>
+      <button id="secret-back" class="btn ghost" type="button">Back to menu</button>
     </div>
   </section>
 
@@ -2251,6 +2300,158 @@ const TeamBuild = {
   },
 };
 TeamBuild.init();
+
+/* ===================== 4i. BONUS: SECRET MESSAGE =====================
+   Decode a hidden word, one letter at a time. The secret code is a row of 1s and 0s (the
+   7-slot binary of a capital letter). The player copies it onto their own 7 lights, and the
+   number and letter appear. Words come only from SecretRules.words: a fixed, kid-safe list, so
+   there is no free text anywhere. Own screen, no network, nothing to lose: the engine and the
+   game loop are untouched.                                                              */
+const SecretRules = {
+  places: [64, 32, 16, 8, 4, 2, 1],
+  POINTS_PER_WORD: 10,
+  words: [
+    { word: 'BIT', clue: 'A bit is the smallest piece of computer data: just a 0 or a 1.' },
+    { word: 'BYTE', clue: 'A byte is 8 bits together. That is enough for one letter.' },
+    { word: 'CODE', clue: 'Code is the list of instructions you write for a computer.' },
+    { word: 'ECHO', clue: 'Echo is your robot racer. You just spelled its name!' },
+    { word: 'LOOP', clue: 'A loop repeats a step so you only have to write it once.' },
+    { word: 'GAME', clue: 'Games are made of code too. Maybe you will make one!' },
+    { word: 'PIXEL', clue: 'A pixel is one tiny dot of colour on a screen.' },
+    { word: 'ROBOT', clue: 'A robot follows instructions, just like a computer does.' },
+  ],
+  // The 7 lights for one capital letter, left to right: 'B' (66) -> [1,0,0,0,0,1,0].
+  bitsOf(letter) { const n = letter.charCodeAt(0); return this.places.map((pl) => (n & pl) !== 0); },
+  codeOf(on) { return this.places.reduce((t, pl, i) => t + (on[i] ? pl : 0), 0); },
+  letterOf(on) { const n = this.codeOf(on); return n >= 65 && n <= 90 ? String.fromCharCode(n) : ''; },
+  differences(on, letter) { const want = this.bitsOf(letter); return want.filter((w, i) => w !== !!on[i]).length; },
+};
+const SecretMsg = {
+  wordIdx: -1, pos: 0, on: [], matched: false, session: '',
+  init() {
+    SecretRules.words.forEach((w, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.dataset.i = String(i);
+      b.textContent = `Word ${i + 1} · ${w.word.length} letters`;
+      b.addEventListener('click', () => this.pick(i));
+      $('secret-menu').append(b);
+    });
+    SecretRules.places.forEach((pl, i) => {
+      const c = document.createElement('button');
+      c.type = 'button'; c.className = 'sm-cell'; c.dataset.i = String(i);
+      c.addEventListener('click', () => this.toggle(i));
+      $('secret-mine').append(c);
+    });
+    $('btn-secret').addEventListener('click', () => this.open());
+    $('secret-back').addEventListener('click', () => this.close());
+    $('secret-next').addEventListener('click', () => this.next());
+    $('secret-again').addEventListener('click', () => this.showMenu());
+    $('secret-tip-btn').addEventListener('click', () => this.showTip());
+  },
+  open() {
+    this.session = `${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+    UI.hide('screen-title'); UI.show('screen-secret'); $('screen-secret').scrollTop = 0;
+    this.showMenu();
+  },
+  close() { UI.hide('screen-secret'); UI.show('screen-title'); $('btn-secret').focus(); },
+  showMenu() {
+    this.wordIdx = -1;
+    $('secret-menu').hidden = false; $('secret-play').hidden = true; $('secret-tip').hidden = true;
+    for (const id of ['secret-next', 'secret-again', 'secret-tip-btn']) $(id).hidden = true;
+    $('secret-kicker').textContent = 'Bonus · Secret Message';
+    $('secret-h').textContent = 'Secret Message';
+    $('secret-intro').textContent = 'Computers hide letters inside 1s and 0s. Pick a secret word, then crack it one letter at a time!';
+    $('secret-status').textContent = '';
+  },
+  pick(i) {
+    this.wordIdx = i; this.pos = 0;
+    $('secret-menu').hidden = true; $('secret-play').hidden = false;
+    $('secret-h').textContent = 'Crack the code';
+    $('secret-intro').textContent = 'Copy the secret 1s and 0s onto your lights. When they match, the letter appears!';
+    this.startLetter();
+  },
+  letter() { return SecretRules.words[this.wordIdx].word[this.pos]; },
+  startLetter() {
+    this.on = SecretRules.places.map(() => false); this.matched = false;
+    const w = SecretRules.words[this.wordIdx].word;
+    $('secret-kicker').textContent = `Bonus · Letter ${this.pos + 1} of ${w.length}`;
+    $('secret-tip').hidden = true; $('secret-next').hidden = true; $('secret-again').hidden = true; $('secret-tip-btn').hidden = false;
+    const want = SecretRules.bitsOf(this.letter());
+    const t = $('secret-target'); t.replaceChildren();
+    t.setAttribute('aria-label', 'Secret code: ' + want.map((b) => (b ? '1' : '0')).join(' '));
+    SecretRules.places.forEach((pl, i) => {
+      const c = document.createElement('div'); c.className = 'sm-cell' + (want[i] ? ' on' : ''); c.setAttribute('aria-hidden', 'true');
+      c.append(document.createTextNode(want[i] ? '1' : '0'));
+      const small = document.createElement('small'); small.textContent = String(pl); c.append(small);
+      t.append(c);
+    });
+    this.render();
+  },
+  toggle(i) {
+    if (this.matched) return;
+    this.on[i] = !this.on[i];
+    Sound.play('toggle');
+    this.render();
+    if (SecretRules.differences(this.on, this.letter()) === 0) this.match();
+  },
+  render() {
+    const w = SecretRules.words[this.wordIdx].word, code = SecretRules.codeOf(this.on);
+    $('secret-num').textContent = String(code);
+    $('secret-letter').textContent = SecretRules.letterOf(this.on) || '?';   // whatever the player's own lights spell
+    document.querySelectorAll('#secret-mine .sm-cell').forEach((c) => {
+      const i = Number(c.dataset.i);
+      c.setAttribute('aria-pressed', String(!!this.on[i]));
+      c.setAttribute('aria-label', `Your ${SecretRules.places[i]} light, ${this.on[i] ? 'on' : 'off'}`);
+      c.disabled = this.matched;
+      c.replaceChildren(document.createTextNode(this.on[i] ? '1' : '0'));
+      const small = document.createElement('small'); small.textContent = String(SecretRules.places[i]); c.append(small);
+    });
+    $('secret-word').textContent = [...w].map((ch, k) => (k < this.pos || (k === this.pos && this.matched) ? ch : '_')).join(' ');
+    if (!this.matched) {
+      const d = SecretRules.differences(this.on, this.letter());
+      $('secret-status').textContent = d === 7 || (code === 0)
+        ? 'Look at each digit in the secret code. Turn on your light wherever you see a 1.'
+        : `${d} light${d === 1 ? ' is' : 's are'} different from the code. Keep going!`;
+    }
+  },
+  showTip() {
+    const on = SecretRules.bitsOf(this.letter()), lit = SecretRules.places.filter((pl, i) => on[i]);
+    $('secret-tip').textContent = `The 1s are on the ${lit.join(', ')} lights. Switch those on: ${lit.join(' + ')} = ${lit.reduce((a, b) => a + b, 0)}.`;
+    $('secret-tip').hidden = false;
+  },
+  match() {
+    this.matched = true;
+    Sound.play('done');
+    this.render();
+    const w = SecretRules.words[this.wordIdx].word, last = this.pos >= w.length - 1;
+    $('secret-status').textContent = `Match! ${SecretRules.codeOf(this.on)} is the letter ${this.letter()}.`;
+    $('secret-tip-btn').hidden = true;
+    $('secret-next').textContent = last ? 'Reveal the word' : 'Next letter';
+    $('secret-next').hidden = false; $('secret-next').focus();
+  },
+  next() {
+    const w = SecretRules.words[this.wordIdx];
+    if (this.pos >= w.word.length - 1) return this.finish();
+    this.pos++; this.startLetter();
+  },
+  finish() {
+    const w = SecretRules.words[this.wordIdx];
+    Sound.play('yay'); UI.confetti();
+    // Points for taking part: once per word per play-through, never for speed.
+    if (Progress.grant(`secret:${this.session}:${w.word}`, SecretRules.POINTS_PER_WORD)) {
+      UI.updatePointsLabel();
+      if (Progress.checkMilestones().length) Sound.play('reward');
+    }
+    $('secret-kicker').textContent = 'Secret cracked';
+    $('secret-h').textContent = `You decoded ${w.word}!`;
+    $('secret-intro').textContent = w.clue;
+    $('secret-play').hidden = true;
+    $('secret-next').hidden = true; $('secret-tip').hidden = true; $('secret-tip-btn').hidden = true;
+    $('secret-again').hidden = false; $('secret-again').focus();
+    $('secret-status').textContent = `Nice cracking! +${SecretRules.POINTS_PER_WORD} points.`;
+  },
+};
+SecretMsg.init();
 
 /* ===================== 5. INPUT =====================
    Turns keys and touches into two simple things: "which lane does the player want"
