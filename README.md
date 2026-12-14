@@ -62,6 +62,8 @@ No payments, no real-world redemption, nothing bought with real money - every nu
 | Round length, points, penalties, questions, the Python lesson | `2. LEVEL 1 RULES` |
 | Which levels exist | `3. LEVELS` (Levels 1-10 are built: Echo's Binary Race, Meet 8, Meet 16, Meet 32, Spell a letter, Spell a Word, Loops, Fork in the Road, Boxes for Stuff, Say Your Name.) |
 | Levels 3-10 content (gates, makes, Kali, Python) | `2d. LEVELS 3-10` |
+
+| Bonus: Team Build (2 players, 1 screen) rules and screen | `4h. BONUS: TEAM BUILD`, the `screen-team` markup, and the `.team-*` styles |
 | Level 2 content (questions, makes, Kali's story, Python) | `2c. LEVEL 2` |
 | The beat-script template every later level uses | `2b. BEAT LEVEL TEMPLATE` |
 | Sounds | `4. SOUND` |
@@ -91,6 +93,8 @@ No payments, no real-world redemption, nothing bought with real money - every nu
 `test/level9.spec.cjs` covers Level 9 (Boxes for Stuff): same seven slots, three numbers (10, 5, 15 = 10 + 5) and the first variables. The check-it line requires two boxes holding 10 and 5, a third box that adds them, and 15 printed (typing `print(15)` does not count), plus rules simulation, per-number coach lines, and 360px phone layout.
 
 `test/level10.spec.cjs` covers Level 10 (Say Your Name): Echo spells the player's own saved name (first 5 letters, A-Z only; empty or letterless names fall back to ECHO). `applyName()` rebuilds the script, Python, Kali story and end text from the name in the level's `prepare` hook, so the engine just sees an ordinary beat script. Tests cover messy names (digits, accents, markup, null), the loop + variable + if/else check-it line, per-letter coach lines, and 360px layout with a long name. The name never leaves the device.
+
+`test/team.spec.cjs` covers the bonus Team Build: two players share one screen (Player 1 owns the 64/16/4/1 lights, Player 2 owns 32/8/2) and build 6, 11, 37, 74 and 127 together. Tests check that every round needs both players, the gentle wording (never "wrong"), the opt-in tip, shared participation points (10 per round, paid once per round per play-through), the same no-winner ending for both, keyboard use, no network requests, and 360px / 320px layouts. It is its own screen: the locked race engine and the game loop are untouched.
 
 `test/saveload.spec.cjs` (Playwright, run with `node test/saveload.spec.cjs`) covers the save/load system and the racer picker: no welcome-back screen for a brand-new player, the welcome-back screen's summary/Continue/Start-a-new-game (confirm accepted and declined) for a returning one, the manual Save button, autosave with no button pressed, the 5 racers offered with Null locked/unlocked by `allLevelsComplete()` (not points), a racer choice surviving a reload, 360px layout for both new screens, and that Level 1 always races as Echo regardless of the saved pick.
 
