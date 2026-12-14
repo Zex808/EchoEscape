@@ -16,9 +16,9 @@
     2. LEVEL 1 RULES .. the game's logic. No drawing, no buttons. Change rules here.
     2b. BEAT TEMPLATE . makeBeatLevel(): the shape every level from 2 on is built from.
     2c. LEVEL 2 ....... "Meet 8" (Jolt): content + hooks only. The pattern for every level after.
-    2d. LEVELS 3-7 ..... "Meet 16", "Meet 32", "Spell a letter", "Spell a Word", "Loops": content
+    2d. LEVELS 3-8 ..... "Meet 16", "Meet 32", "Spell a letter", "Spell a Word", "Loops", "Fork in the Road": content
                         + hooks, built on 2c's pattern.
-    3. LEVELS ......... the level registry. Levels 1-7 are built.
+    3. LEVELS ......... the level registry. Levels 1-8 are built.
     4. SOUND .......... synth sound effects + a music loop. Off until the player turns it on.
     4e/4f. PLAYER ..... name + run count (local only) and the name + 5-racer setup screen.
     4g. SAVE/LOAD ..... one local save slot: autosave (every grant/run already saves itself),
@@ -1551,6 +1551,81 @@ const Level7Hooks = {
   },
 };
 
+/* ---- Level 8: "Fork in the Road" (hosted by Jolt). No new slot: still 64/32/16/8/4/2/1.
+   First "if / else". The 64 slot is the big one, so it makes a natural fork: a number
+   either has the 64 slot lit or it does not. Echo builds three numbers; the Python reveal
+   asks the same question in code: if number >= 64 ... else ... ---- */
+const Level8Rules = makeBeatLevel({
+  id: 8,
+  places: [64, 32, 16, 8, 4, 2, 1],
+  hud: { time: false, lives: false, slowButton: true, colourSlots: true },
+  music: true,
+  config: { ...MEET_CONFIG },
+  script: [
+    { type: 'gate', id: 'fork64', delay: 1.6 },
+    { type: 'make', target: 40, say: 'Fork 1! 40 = 32 + 8. Is the 64 slot lit? No - so the road goes LEFT.' },
+    { type: 'make', target: 70, say: 'Fork 2! 70 = 64 + 4 + 2. Is the 64 slot lit? Yes - so the road goes RIGHT.' },
+    { type: 'make', target: 25, say: 'Fork 3! 25 = 16 + 8 + 1. Is the 64 slot lit? No - LEFT again.' },
+    { type: 'story', id: 'kali', delay: 0.6 },
+    { type: 'finish' },
+  ],
+  questions: {
+    fork64: {
+      prompt: 'Which number has the 64 slot lit?',
+      choices: [{ label: '70', correct: true }, { label: '40' }, { label: '25' }],
+      explain: '64 is the biggest slot. Any number of 64 or more needs it lit. 70 does (64 + 4 + 2). 40 and 25 are too small.',
+      hint: 'The 64 slot only lights up for numbers that are 64 or bigger.',
+      hintBy: 'Jolt', askLabel: 'Ask Jolt for a tip',
+      rightText: 'Yes! 70 is big enough to need the 64 slot.',
+      wrongText: 'Almost! It is 70 - only 64 or bigger needs the 64 slot. Let’s try some forks.',
+      goLabel: "Let's take the forks!",
+    },
+  },
+  stories: {
+    kali: kaliStory([
+      'Hey! I stopped the tunnel so we can catch our breath.',
+      'Three forks in the road, and you chose well every time!',
+      'Before the last stretch, a quick safety story:',
+    ]),
+  },
+  python: {
+    starter: "# A fork in the road: Python picks a path\nnumber = 70\nif number >= 64:\n    print('64 is lit - go RIGHT')\nelse:\n    print('64 is dark - go LEFT')",
+    maxLines: 6,
+    filename: 'echo_level8.py',
+    levelLabel: 'Level 8',
+    autoRun: true,
+    explain: '"if number >= 64" asks a yes-or-no question. If the answer is yes, Python runs the indented line under it. '
+      + 'If not, it skips to "else" and runs that line instead. Only one path ever runs. Try number = 40 and press Run.',
+  },
+  text: {
+    intro: 'Jolt here! Same seven slots. Today the road splits: is the 64 slot lit, or not?',
+    end: {
+      kicker: 'Level 8 complete',
+      heading: 'You took the forks!',
+      codeIntro: 'This is real Python. if / else picks one path. Change number to 40 and press Run.',
+      none: 'No full forks this time, and that is OK. Next run, ask yourself: is the 64 slot lit?',
+    },
+  },
+});
+// "You check it" for Level 8 requires a real if/else on 64, and one of the two expected printed lines.
+Level8Rules.checkPython = (code, out) => {
+  if (!/if\s+\w+\s*>=?\s*64\s*:/.test(code) || !/else\s*:/.test(code)) return '';
+  const printed = out.join(' ').trim();
+  if (printed !== '64 is lit - go RIGHT' && printed !== '64 is dark - go LEFT') return '';
+  return 'Check it: Python asked "is it 64 or more?" and ran only one path. It printed: ' + printed + '. It matches!';
+};
+const Level8Hooks = {
+  ...meetHooks(8, 'Level 8 · Fork in the Road · hosted by Jolt'),
+  numberDone(e, k) {
+    const line = { 40: 'LEFT! 64 is dark for 40.', 70: 'RIGHT! 64 is lit for 70.', 25: 'LEFT! 64 is dark for 25. Three forks done!' }[e.decimal];
+    if (!line) return Level2Hooks.numberDone(e, k);
+    k.sound.play('done');
+    k.world.burst(1, 60);
+    k.world.setMood('happy');
+    k.ui.coach(line);
+  },
+};
+
 
 /* ===================== 3. LEVELS =====================
    The registry. A built level needs "rules" (Level1Rules, or makeBeatLevel(...) for
@@ -1566,6 +1641,7 @@ const LEVELS = [
   { id: 5, name: 'Spell a letter', concept: 'Spell a letter', host: 'Jolt', python: 'print(chr(int("1000001", 2)))', built: true, rules: Level5Rules, hooks: Level5Hooks },
   { id: 6, name: 'Spell a Word', concept: 'Spell a Word', host: 'Jolt', python: "print(chr(66) + chr(73) + chr(84))", built: true, rules: Level6Rules, hooks: Level6Hooks },
   { id: 7, name: 'Loops', concept: 'Loops', host: 'Jolt', python: "for code in [69, 67, 72, 79]: word += chr(code)", built: true, rules: Level7Rules, hooks: Level7Hooks },
+  { id: 8, name: 'Fork in the Road', concept: 'Fork in the Road', host: 'Jolt', python: "if number >= 64: print('64 is lit')", built: true, rules: Level8Rules, hooks: Level8Hooks },
 ];
 
 
