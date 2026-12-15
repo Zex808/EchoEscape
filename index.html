@@ -2315,7 +2315,7 @@ const Player = {
   },
   // Null unlocks once every built level has been finished at least once (run 1 counts;
   // it does not need to be a timed run). Checked live, never cached, so it needs no save.
-  allLevelsComplete() { return [1, 2, 3, 4, 5].every((id) => this.runs(id) > 0); },
+  allLevelsComplete() { return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every((id) => this.runs(id) > 0); },
 };
 
 /* ===================== 4f. PLAYER SETUP (name + 5-racer picker) =====================
@@ -2329,7 +2329,7 @@ const CHARACTERS = [
   { id: 'kali', name: 'Kali', img: 'kali', sub: 'Dragon who hosts checkpoints' },
   { id: 'bit', name: 'Bit', img: 'bit', sub: 'Round bot, one light at a time' },
   { id: 'pixel', name: 'Pixel', img: 'pixel', sub: 'Loves colour and music' },
-  { id: 'null', name: 'Null', img: 'null', sub: 'Finish all 5 levels to unlock' },
+  { id: 'null', name: 'Null', img: 'null', sub: 'Finish all 10 levels to unlock' },
 ];
 const PlayerSetup = {
   chosen: 'echo', onDone: null, wired: false,
@@ -4155,9 +4155,9 @@ const Game = {
   hasSave() { return !!Player.data.name || Object.keys(Player.data.runs).length > 0 || Progress.data.points > 0; },
   showLoadScreen() {
     $('load-name').textContent = Player.data.name ? `, ${Player.data.name}` : '';
-    const levelsDone = [1, 2, 3, 4, 5].filter((id) => Player.runs(id) > 0).length;
+    const levelsDone = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((id) => Player.runs(id) > 0).length;
     $('load-summary').textContent = `${Progress.data.points} points saved on this device`
-      + (levelsDone ? `, ${levelsDone} of 5 levels played` : '') + '. Pick up where you left off, or start a brand new game.';
+      + (levelsDone ? `, ${levelsDone} of 10 levels played` : '') + '. Pick up where you left off, or start a brand new game.';
     UI.hide('screen-title'); UI.show('screen-load');
   },
   saveGame() {

@@ -72,7 +72,7 @@ async function testWelcomeBackScreen() {
     ok('screen-load shows on relaunch when a save exists', r.loadVisible && r.titleHidden, r);
     ok('welcome-back greets the saved name', r.name.includes('Ari'), r.name);
     ok('summary shows the saved points', r.summary.includes('230 points'), r.summary);
-    ok('summary shows levels played', r.summary.includes('2 of 5 levels played'), r.summary);
+    ok('summary shows levels played', r.summary.includes('2 of 10 levels played'), r.summary);
 
     await page.click('#load-continue');
     const after = await page.evaluate(() => ({
@@ -184,18 +184,38 @@ async function testFiveRacersNullLocked() {
   });
 }
 
-async function testNullUnlocksAfterAllFiveLevels() {
+async function testNullStaysLockedAfterFive() {
+  console.log('Null stays locked with only Levels 1-5 (or 1-9) finished');
+  for (const done of [5, 9]) {
+    await withPage(async (page) => {
+      const runs = {}; for (let i = 1; i <= done; i++) runs[i] = 1;
+      await seedSave(page, {
+        player: { name: 'Max', runs, best: {}, character: 'null' },
+        progress: { points: 500, unlocked: ['trim_mint'], grantedKeys: [], activePowerups: {}, avatar: 'trim_mint' },
+      });
+      await page.click('#load-continue');
+      await page.click('#btn-level-2');
+      await page.waitForSelector('#screen-player:not([hidden])');
+      const n = await page.$eval('#player-avatars button[data-id="null"]', (b) => ({ disabled: b.disabled, text: b.textContent }));
+      ok(`Null locked after ${done} levels, even with 500 points`, n.disabled && /10 levels/.test(n.text), n);
+      const chosen = await page.evaluate(() => PlayerSetup.chosen);
+      ok(`a saved Null pick falls back to Echo while locked (${done})`, chosen === 'echo', chosen);
+    });
+  }
+}
+
+async function testNullUnlocksAfterAllTenLevels() {
   console.log('Null unlocks once every level has a finished run, never from a points total');
   await withPage(async (page) => {
     await seedSave(page, {
-      player: { name: 'Max', runs: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }, best: {}, character: 'echo' },
+      player: { name: 'Max', runs: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, 10: 1 }, best: {}, character: 'echo' },
       progress: { points: 5, unlocked: ['trim_mint'], grantedKeys: [], activePowerups: {}, avatar: 'trim_mint' },
     });
     await page.click('#load-continue');
     await page.click('#btn-level-2');
     await page.waitForSelector('#screen-player:not([hidden])');
     const nullBtn = await page.$eval('#player-avatars button[data-id="null"]', (b) => ({ disabled: b.disabled, lockNote: !!b.querySelector('.lock-note') }));
-    ok('Null unlocks once all 5 levels are finished (not a points check - only 5 points here)', !nullBtn.disabled && !nullBtn.lockNote, nullBtn);
+    ok('Null unlocks once all 10 levels are finished (not a points check - only 5 points here)', !nullBtn.disabled && !nullBtn.lockNote, nullBtn);
 
     await page.click('#player-avatars button[data-id="null"]');
     await page.click('#player-go');
@@ -271,7 +291,7 @@ async function testEngineUntouched() {
   console.log('Save/Load + avatar picker tests\n');
   for (const t of [
     testNoSaveSkipsLoadScreen, testWelcomeBackScreen, testStartFreshClearsSave, testStartFreshDeclined,
-    testManualSaveButton, testAutosaveNeedsNoButton, testFiveRacersNullLocked, testNullUnlocksAfterAllFiveLevels,
+    testManualSaveButton, testAutosaveNeedsNoButton, testFiveRacersNullLocked, testNullUnlocksAfterAllTenLevels, testNullStaysLockedAfterFive,
     testRacerPersistsAcrossReload, testAvatarPicker360, testEngineUntouched,
   ]) {
     try { await t(); } catch (err) { failed++; console.log('  FAIL -', t.name, 'threw:', err.message); }
