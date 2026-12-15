@@ -11,7 +11,7 @@ function ok(name, cond, detail) {
   else { failed++; console.log('  FAIL -', name, detail !== undefined ? '(' + JSON.stringify(detail) + ')' : ''); }
 }
 const launch = () => chromium.launch({ headless: true, executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
-async function openPage(browser, width = 360, height = 740) {
+async function openPage(browser, width = 360, height = 740, openBonus = true) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const requests = [];
@@ -22,6 +22,8 @@ async function openPage(browser, width = 360, height = 740) {
   await page.route('**/cdn.jsdelivr.net/**', (r) => r.abort());
   await page.goto(FILE_URL);
   await page.waitForFunction(() => typeof TeamBuild !== 'undefined' && typeof Game !== 'undefined' && Player.data);
+  // The bonus buttons live in a collapsed <details> on the title screen; most tests just need them reachable.
+  if (openBonus) await page.evaluate(() => { document.getElementById('bonus-menu').open = true; });
   return { page, ctx, requests, errors };
 }
 
@@ -46,6 +48,26 @@ async function testRules() {
     ok('needs() adds back up to the target', r.needs.every((n, i) => [...n[1], ...n[2]].reduce((a, b) => a + b, 0) === r.targets[i]), r.needs);
     ok('status: low / high / win', r.status[0].state === 'low' && r.status[0].diff === 6 && r.status[1].state === 'high' && r.status[1].diff === 3 && r.status[2].state === 'win', r.status);
     ok('sum adds the lit lights (64 + 8 + 2 = 74)', r.sum === 74, r.sum);
+    await ctx.close();
+  } finally { await browser.close(); }
+}
+
+// The four bonus buttons sit in one collapsed section so the title screen stays short on a phone.
+async function testBonusMenu() {
+  console.log('Bonus menu: collapsed by default, opens with the keyboard, stays open after a game');
+  const browser = await launch();
+  try {
+    const { page, ctx } = await openPage(browser, 360, 740, false);
+    ok('starts closed: the four bonus buttons are hidden', !(await page.isVisible('#btn-team')) && !(await page.isVisible('#btn-secret')) && !(await page.isVisible('#btn-mirror')) && !(await page.isVisible('#btn-sandbox')));
+    ok('the summary says how many bonus games there are', /Bonus games \(4\)/.test(await page.textContent('#bonus-menu summary')));
+    await page.focus('#bonus-menu summary');
+    await page.keyboard.press('Enter');
+    ok('Enter on the summary opens it and shows all four buttons', await page.isVisible('#btn-team') && await page.isVisible('#btn-secret') && await page.isVisible('#btn-mirror') && await page.isVisible('#btn-sandbox'));
+    await page.click('#btn-sandbox'); await page.click('#sandbox-back');
+    ok('coming back from a game leaves the section open', await page.isVisible('#btn-sandbox'));
+    const m = await page.evaluate(() => ({ vw: innerWidth, scrollW: document.documentElement.scrollWidth,
+      right: Math.max(...['btn-team', 'btn-secret', 'btn-mirror', 'btn-sandbox'].map((id) => document.getElementById(id).getBoundingClientRect().right)) }));
+    ok('open menu has no sideways scroll at 360px', m.scrollW <= m.vw && m.right <= m.vw, m);
     await ctx.close();
   } finally { await browser.close(); }
 }
@@ -170,7 +192,7 @@ async function testKeyboard() {
 
 (async () => {
   console.log('Team Build tests: bonus co-op level\n');
-  for (const t of [testRules, testPlay, testPointsDedupe, testPhone, testKeyboard]) {
+  for (const t of [testRules, testBonusMenu, testPlay, testPointsDedupe, testPhone, testKeyboard]) {
     try { await t(); } catch (e) { failed++; console.log('  FAIL -', t.name, 'threw:', e.message); }
   }
   console.log(`\n${passed} passed, ${failed} failed.`);
