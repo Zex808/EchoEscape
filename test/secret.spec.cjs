@@ -35,7 +35,7 @@ async function testRules() {
     const { page, ctx } = await openPage(browser);
     const r = await page.evaluate(() => ({
       words: SecretRules.words.map((w) => w.word),
-      allCaps: SecretRules.words.every((w) => /^[A-Z]{3,5}$/.test(w.word)),
+      allCaps: SecretRules.words.every((w) => /^[A-Z]{3,6}$/.test(w.word)),
       clues: SecretRules.words.every((w) => w.clue && w.clue.length > 10),
       b: SecretRules.bitsOf('B').map(Number).join(''),
       a: SecretRules.bitsOf('A').map(Number).join(''),
@@ -47,7 +47,7 @@ async function testRules() {
       diff2: SecretRules.differences(SecretRules.bitsOf('D'), 'B'),
       noLetter: SecretRules.letterOf([false, false, false, false, false, false, true]),
     }));
-    ok('word list is a fixed set of 8 short capital words', r.words.length === 8 && r.allCaps, r.words);
+    ok('word list is a fixed set of 20 short capital words', r.words.length === 20 && r.allCaps, r.words);
     ok('every word has a kid-friendly clue', r.clues);
     ok('B = 1000010, A = 1000001, Z = 1011010', r.b === '1000010' && r.a === '1000001' && r.z === '1011010', [r.b, r.a, r.z]);
     ok('bitsOf -> letterOf round-trips for every letter used', r.roundTrip);
@@ -66,7 +66,7 @@ async function testPlay() {
     ok('title screen has the Secret Message button', await page.isVisible('#btn-secret'));
     await page.click('#btn-secret');
     ok('secret screen opens, title closes', await page.isVisible('#screen-secret') && !(await page.isVisible('#screen-title')));
-    ok('8 words to pick from and they are NOT spoiled on the buttons', (await page.$$('#secret-menu button')).length === 8 && !/BIT|BYTE/.test(await page.textContent('#secret-menu')));
+    ok('20 words to pick from and they are NOT spoiled on the buttons', (await page.$$("#secret-menu button")).length === 20 && !/BIT|BYTE/.test(await page.textContent('#secret-menu')));
     const before = await page.evaluate(() => Progress.data.points);
     await page.click('#secret-menu button[data-i="0"]');                 // BIT
     ok('play area shows, menu hides', await page.isVisible('#secret-play') && !(await page.isVisible('#secret-menu')));

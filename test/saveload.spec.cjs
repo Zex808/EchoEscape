@@ -190,7 +190,7 @@ async function testNullStaysLockedAfterFive() {
     await withPage(async (page) => {
       const runs = {}; for (let i = 1; i <= done; i++) runs[i] = 1;
       await seedSave(page, {
-        player: { name: 'Max', runs, best: {}, character: 'null' },
+        player: { name: 'Max', runs, best: {}, character: 'null', nullRule: 10 },
         progress: { points: 500, unlocked: ['trim_mint'], grantedKeys: [], activePowerups: {}, avatar: 'trim_mint' },
       });
       await page.click('#load-continue');
@@ -202,6 +202,33 @@ async function testNullStaysLockedAfterFive() {
       ok(`a saved Null pick falls back to Echo while locked (${done})`, chosen === 'echo', chosen);
     });
   }
+}
+
+async function testNullGrandfathered() {
+  console.log('Null is grandfathered for saves made under the old Levels 1-5 rule');
+  const cases = [[5, true, 'old save with Levels 1-5 done keeps Null'], [4, false, 'old save with only 4 levels does not get Null']];
+  for (const [done, open, label] of cases) {
+    await withPage(async (page) => {
+      const runs = {}; for (let i = 1; i <= done; i++) runs[i] = 1;
+      await seedSave(page, {
+        player: { name: 'Old', runs, best: {}, character: 'null' },   // no nullRule: made before the change
+        progress: { points: 5, unlocked: ['trim_mint'], grantedKeys: [], activePowerups: {}, avatar: 'trim_mint' },
+      });
+      await page.click('#load-continue');
+      await page.click('#btn-level-2');
+      await page.waitForSelector('#screen-player:not([hidden])');
+      const n = await page.$eval('#player-avatars button[data-id="null"]', (b) => b.disabled);
+      ok(label, n === !open, n);
+    });
+  }
+  await withPage(async (page) => {
+    const r = await page.evaluate(() => {
+      Player.data.runs = {}; for (let i = 1; i <= 9; i++) Player.data.runs[i] = 1; Player.data.nullUnlocked = false;
+      const before = Player.nullOpen(); Player.finishRun(10, 5, false);
+      return { before, after: Player.nullOpen(), saved: JSON.parse(localStorage.getItem(Player.KEY)).nullUnlocked };
+    });
+    ok('finishing Level 10 opens Null and remembers it', r.before === false && r.after === true && r.saved === true, r);
+  });
 }
 
 async function testNullUnlocksAfterAllTenLevels() {
@@ -291,7 +318,7 @@ async function testEngineUntouched() {
   console.log('Save/Load + avatar picker tests\n');
   for (const t of [
     testNoSaveSkipsLoadScreen, testWelcomeBackScreen, testStartFreshClearsSave, testStartFreshDeclined,
-    testManualSaveButton, testAutosaveNeedsNoButton, testFiveRacersNullLocked, testNullUnlocksAfterAllTenLevels, testNullStaysLockedAfterFive,
+    testManualSaveButton, testAutosaveNeedsNoButton, testFiveRacersNullLocked, testNullUnlocksAfterAllTenLevels, testNullStaysLockedAfterFive, testNullGrandfathered,
     testRacerPersistsAcrossReload, testAvatarPicker360, testEngineUntouched,
   ]) {
     try { await t(); } catch (err) { failed++; console.log('  FAIL -', t.name, 'threw:', err.message); }

@@ -61,7 +61,7 @@ async function testPlay() {
     await page.click('#btn-pass');
     ok('opens its own screen', await page.isVisible('#screen-pass') && !(await page.isVisible('#btn-play')));
     await page.click('#pass-send-btn');
-    ok('send side shows the safe words only', (await page.locator('#pass-words button').count()) === 8);
+    ok('send side shows the safe words only', (await page.locator('#pass-words button').count()) === 20);
     await page.click('#pass-words button[data-word="ECHO"]');
     ok('shows the code 69 67 72 79', (await page.textContent('#pass-code')) === '69 67 72 79');
     ok('shows the Python', /ord\("E"\)/.test(await page.textContent('#pass-py')));
