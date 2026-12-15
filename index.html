@@ -368,6 +368,8 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
 .pass-code { display: block; font: 900 26px/1.3 var(--mono); color: var(--ink); word-break: break-word; }
 .pass-input { width: 100%; box-sizing: border-box; min-height: 48px; margin: 6px 0 10px; padding: 8px 10px; font: 800 20px var(--mono); color: var(--ink); background: #050807; border: 2px solid var(--dim); border-radius: 10px; }
 .pass-input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.lv-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+.lv-tile small { color: var(--dim); font-weight: 700; }
 .bonus-menu { margin-top: 10px; }
 .bonus-menu summary { list-style: none; cursor: pointer; text-align: center; }
 .bonus-menu summary::-webkit-details-marker { display: none; }
@@ -436,6 +438,7 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
         <button id="speed-title-reset" class="btn ghost" type="button">Reset</button>
       </div>
       <button id="btn-play" class="btn primary big" type="button">Play</button>
+      <button id="btn-levels" class="btn big" type="button" style="margin-top:10px">Pick a level</button>
       <div id="title-levels"></div>
       <details id="bonus-menu" class="bonus-menu">
         <summary class="btn big">Bonus games (5)</summary>
@@ -681,6 +684,18 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
         <button id="pass-tip-btn" class="btn ghost" type="button" hidden>Need a tip?</button>
       </div>
       <button id="pass-back" class="btn ghost" type="button">Back</button>
+    </div>
+  </section>
+
+  <!-- Level select: a grid of every level. Each tile just presses that level's own title button,
+       so the levels start exactly as they always did. Every level is always open. -->
+  <section id="screen-levels" class="overlay" hidden aria-labelledby="levels-h">
+    <div class="card sm-card">
+      <p class="kicker">Levels</p>
+      <h2 id="levels-h">Pick a level</h2>
+      <p class="lead">Every level is open. A tick means you have finished it before.</p>
+      <div id="levels-grid" class="sm-menu" role="group" aria-label="Levels"></div>
+      <button id="levels-back" class="btn ghost" type="button">Back to menu</button>
     </div>
   </section>
 
@@ -2298,7 +2313,11 @@ const Player = {
     this.data = {
       name: this.clean(d.name), runs: counts(d.runs), best: counts(d.best),
       character: CHAR_IDS.includes(d.character) ? d.character : 'echo',
+      // Null used to unlock after Levels 1-5, now after 1-10. A save made under the old rule
+      // (no nullRule yet) that already finished 1-5 keeps him, so nobody loses a racer they earned.
+      nullRule: 10, nullUnlocked: d.nullUnlocked === true,
     };
+    if (d.nullRule === undefined && [1, 2, 3, 4, 5].every((id) => this.data.runs[id] > 0)) this.data.nullUnlocked = true;
     return this.data;
   },
   save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); } catch {} },
@@ -2310,12 +2329,15 @@ const Player = {
     const old = this.data.best[levelId];
     const isBest = !!timed && (old === undefined || seconds < old);
     if (isBest) this.data.best[levelId] = seconds;
+    if (this.allLevelsComplete()) this.data.nullUnlocked = true;   // remember it once earned
     this.save();
     return { run: this.data.runs[levelId], best: this.data.best[levelId], isBest };
   },
   // Null unlocks once every built level has been finished at least once (run 1 counts;
   // it does not need to be a timed run). Checked live, never cached, so it needs no save.
   allLevelsComplete() { return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every((id) => this.runs(id) > 0); },
+  // Null is open if earned now, earned earlier, or grandfathered from the old Levels 1-5 rule.
+  nullOpen() { return this.data.nullUnlocked === true || this.allLevelsComplete(); },
 };
 
 /* ===================== 4f. PLAYER SETUP (name + 5-racer picker) =====================
@@ -2333,7 +2355,7 @@ const CHARACTERS = [
 ];
 const PlayerSetup = {
   chosen: 'echo', onDone: null, wired: false,
-  isLocked(c) { return c.id === 'null' && !Player.allLevelsComplete(); },
+  isLocked(c) { return c.id === 'null' && !Player.nullOpen(); },
   open({ kicker, onDone }) {
     this.onDone = onDone;
     if (!this.wired) {
@@ -2518,6 +2540,18 @@ const SecretRules = {
     { word: 'GAME', clue: 'Games are made of code too. Maybe you will make one!' },
     { word: 'PIXEL', clue: 'A pixel is one tiny dot of colour on a screen.' },
     { word: 'ROBOT', clue: 'A robot follows instructions, just like a computer does.' },
+    { word: 'BUG', clue: 'A bug is a mistake in code. Finding bugs is a real job!' },
+    { word: 'DATA', clue: 'Data is information a computer keeps, like numbers and words.' },
+    { word: 'LOGIC', clue: 'Logic is thinking step by step. Computers love it.' },
+    { word: 'PYTHON', clue: 'Python is the coding language you are learning!' },
+    { word: 'MOUSE', clue: 'A mouse points at things on a screen. Click!' },
+    { word: 'SCREEN', clue: 'A screen shows pictures made of tiny pixels.' },
+    { word: 'MATH', clue: 'Math and code are best friends. Binary is maths with two digits.' },
+    { word: 'LIGHT', clue: 'Your lights are on or off, just like a bit.' },
+    { word: 'BINARY', clue: 'Binary is counting with only 0 and 1. You can do it now!' },
+    { word: 'KEY', clue: 'A key on the keyboard sends a code to the computer.' },
+    { word: 'TEAM', clue: 'Teams solve problems together. Just like Team Build!' },
+    { word: 'LEVEL', clue: 'LEVEL reads the same backwards. That is a palindrome, like in Mirror Maze!' },
   ],
   // The 7 lights for one capital letter, left to right: 'B' (66) -> [1,0,0,0,0,1,0].
   bitsOf(letter) { const n = letter.charCodeAt(0); return this.places.map((pl) => (n & pl) !== 0); },
@@ -4114,6 +4148,9 @@ const Game = {
       b.addEventListener('click', () => level.hooks.entry(this.hookContext(level)));
       $('title-levels').append(b);
     }
+    // Level select: one tile per built level. Level 1 presses Play; the rest press their own title button.
+    $('btn-levels').addEventListener('click', () => this.openLevelSelect());
+    $('levels-back').addEventListener('click', () => { UI.hide('screen-levels'); UI.show('screen-title'); $('btn-levels').focus(); });
     $('btn-slow').addEventListener('click', () => { this.slow = !this.slow; UI.setSlow(this.slow); });
     $('btn-pause').addEventListener('click', () => this.pause());
     $('btn-resume').addEventListener('click', () => this.resume());
@@ -4152,6 +4189,24 @@ const Game = {
      run and name/racer change calls .save() the moment it changes); what is new here
      is a manual Save button for a kid to press on purpose, and a one-time "welcome
      back" screen so returning players can see their save before anything overwrites it. */
+  openLevelSelect() {
+    const grid = $('levels-grid'); grid.replaceChildren();
+    for (const level of LEVELS) {
+      if (!level.built) continue;
+      const done = Player.runs(level.id) > 0, b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn lv-tile'; b.dataset.level = String(level.id);
+      b.setAttribute('aria-label', `Level ${level.id}, ${level.name}${done ? ', finished before' : ''}`);
+      b.append(document.createTextNode(`${level.id}. ${level.name}${done ? ' \u2713' : ''}`));
+      const sm = document.createElement('small'); sm.textContent = done ? 'Finished' : 'New'; b.append(sm);
+      b.addEventListener('click', () => {
+        UI.hide('screen-levels');
+        UI.show('screen-title');   // the level's own button expects the title to be the screen it leaves
+        $(level.id === 1 ? 'btn-play' : `btn-level-${level.id}`).click();
+      });
+      grid.append(b);
+    }
+    UI.hide('screen-title'); UI.show('screen-levels'); $('screen-levels').scrollTop = 0;
+  },
   hasSave() { return !!Player.data.name || Object.keys(Player.data.runs).length > 0 || Progress.data.points > 0; },
   showLoadScreen() {
     $('load-name').textContent = Player.data.name ? `, ${Player.data.name}` : '';
