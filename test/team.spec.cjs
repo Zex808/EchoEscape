@@ -52,21 +52,21 @@ async function testRules() {
   } finally { await browser.close(); }
 }
 
-// The four bonus buttons sit in one collapsed section so the title screen stays short on a phone.
+// The five bonus buttons sit in one collapsed section so the title screen stays short on a phone.
 async function testBonusMenu() {
   console.log('Bonus menu: collapsed by default, opens with the keyboard, stays open after a game');
   const browser = await launch();
   try {
     const { page, ctx } = await openPage(browser, 360, 740, false);
-    ok('starts closed: the four bonus buttons are hidden', !(await page.isVisible('#btn-team')) && !(await page.isVisible('#btn-secret')) && !(await page.isVisible('#btn-mirror')) && !(await page.isVisible('#btn-sandbox')));
-    ok('the summary says how many bonus games there are', /Bonus games \(4\)/.test(await page.textContent('#bonus-menu summary')));
+    ok('starts closed: the five bonus buttons are hidden', !(await page.isVisible('#btn-team')) && !(await page.isVisible('#btn-secret')) && !(await page.isVisible('#btn-mirror')) && !(await page.isVisible('#btn-sandbox')) && !(await page.isVisible('#btn-pass')));
+    ok('the summary says how many bonus games there are', /Bonus games \(5\)/.test(await page.textContent('#bonus-menu summary')));
     await page.focus('#bonus-menu summary');
     await page.keyboard.press('Enter');
-    ok('Enter on the summary opens it and shows all four buttons', await page.isVisible('#btn-team') && await page.isVisible('#btn-secret') && await page.isVisible('#btn-mirror') && await page.isVisible('#btn-sandbox'));
+    ok('Enter on the summary opens it and shows all five buttons', await page.isVisible('#btn-team') && await page.isVisible('#btn-secret') && await page.isVisible('#btn-mirror') && await page.isVisible('#btn-sandbox') && await page.isVisible('#btn-pass'));
     await page.click('#btn-sandbox'); await page.click('#sandbox-back');
-    ok('coming back from a game leaves the section open', await page.isVisible('#btn-sandbox'));
+    ok('coming back from a game leaves the section open', await page.isVisible('#btn-sandbox') && await page.isVisible('#btn-pass'));
     const m = await page.evaluate(() => ({ vw: innerWidth, scrollW: document.documentElement.scrollWidth,
-      right: Math.max(...['btn-team', 'btn-secret', 'btn-mirror', 'btn-sandbox'].map((id) => document.getElementById(id).getBoundingClientRect().right)) }));
+      right: Math.max(...['btn-team', 'btn-secret', 'btn-mirror', 'btn-sandbox', 'btn-pass'].map((id) => document.getElementById(id).getBoundingClientRect().right)) }));
     ok('open menu has no sideways scroll at 360px', m.scrollW <= m.vw && m.right <= m.vw, m);
     await ctx.close();
   } finally { await browser.close(); }

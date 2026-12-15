@@ -365,6 +365,9 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
 .sm-read b { font: 900 28px var(--mono); color: var(--ink); }
 .sm-word { margin: 4px 0 8px; font: 900 30px var(--mono); letter-spacing: 0.18em; color: var(--green); word-break: break-all; }
 .sm-py { margin: 4px 0 10px; padding: 8px 10px; font: 800 15px/1.4 var(--mono); color: #C9FFE6; background: #050807; border-left: 4px solid var(--mint); white-space: pre-wrap; word-break: break-word; }
+.pass-code { display: block; font: 900 26px/1.3 var(--mono); color: var(--ink); word-break: break-word; }
+.pass-input { width: 100%; box-sizing: border-box; min-height: 48px; margin: 6px 0 10px; padding: 8px 10px; font: 800 20px var(--mono); color: var(--ink); background: #050807; border: 2px solid var(--dim); border-radius: 10px; }
+.pass-input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .bonus-menu { margin-top: 10px; }
 .bonus-menu summary { list-style: none; cursor: pointer; text-align: center; }
 .bonus-menu summary::-webkit-details-marker { display: none; }
@@ -435,11 +438,12 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
       <button id="btn-play" class="btn primary big" type="button">Play</button>
       <div id="title-levels"></div>
       <details id="bonus-menu" class="bonus-menu">
-        <summary class="btn big">Bonus games (4)</summary>
+        <summary class="btn big">Bonus games (5)</summary>
         <button id="btn-team" class="btn big" type="button" style="margin-top:10px">Bonus: Team Build (2 players, 1 screen)</button>
         <button id="btn-secret" class="btn big" type="button" style="margin-top:10px">Bonus: Secret Message (decode a word)</button>
         <button id="btn-mirror" class="btn big" type="button" style="margin-top:10px">Bonus: Mirror Maze (spot the mirrors)</button>
         <button id="btn-sandbox" class="btn big" type="button" style="margin-top:10px">Bonus: Sandbox (just play)</button>
+        <button id="btn-pass" class="btn big" type="button" style="margin-top:10px">Bonus: Pass-the-Code (swap secret numbers)</button>
       </details>
       <button id="btn-inventory" class="btn ghost" type="button">My rewards</button>
       <button id="btn-save" class="btn ghost" type="button">Save game</button>
@@ -638,6 +642,45 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
         <button id="sandbox-clear" class="btn ghost" type="button">Clear</button>
       </div>
       <button id="sandbox-back" class="btn ghost" type="button">Back to menu</button>
+    </div>
+  </section>
+
+  <!-- Bonus: Pass-the-Code. Turn a safe word into a code of numbers to tell a friend (say it, or write it on paper).
+       A friend types the numbers to decode it. Nothing is sent anywhere: no network, no free text, safe words only. -->
+  <section id="screen-pass" class="overlay" hidden aria-labelledby="pass-h">
+    <div class="card sm-card">
+      <p class="kicker" id="pass-kicker">Bonus &middot; Pass-the-Code</p>
+      <h2 id="pass-h">Pass-the-Code</h2>
+      <p id="pass-intro" class="lead"></p>
+      <div id="pass-home">
+        <div class="row">
+          <button id="pass-send-btn" class="btn big" type="button">Make a code</button>
+          <button id="pass-get-btn" class="btn big" type="button">Crack a code</button>
+        </div>
+      </div>
+      <div id="pass-send" hidden>
+        <div id="pass-words" class="sm-menu" role="group" aria-label="Pick a safe word"></div>
+        <div id="pass-made" hidden>
+          <p class="note">Tell your friend these numbers, or write them on paper:</p>
+          <p><b id="pass-code" class="pass-code">0</b></p>
+          <p class="note">Each number is one letter. Here is how Python makes it:</p>
+          <pre id="pass-py" class="sm-py" aria-label="The Python for this code"></pre>
+        </div>
+      </div>
+      <div id="pass-get" hidden>
+        <label for="pass-input" class="note">Type the numbers, with a space between each one:</label>
+        <input id="pass-input" class="pass-input" type="text" inputmode="numeric" maxlength="40" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="66 73 84">
+        <div class="row">
+          <button id="pass-decode" class="btn primary" type="button">Decode it</button>
+          <button id="pass-practice" class="btn ghost" type="button">Give me a practice code</button>
+        </div>
+      </div>
+      <p id="pass-status" class="feedback" role="status" aria-live="polite"></p>
+      <p id="pass-tip" class="says" hidden></p>
+      <div class="row">
+        <button id="pass-tip-btn" class="btn ghost" type="button" hidden>Need a tip?</button>
+      </div>
+      <button id="pass-back" class="btn ghost" type="button">Back</button>
     </div>
   </section>
 
@@ -2803,6 +2846,122 @@ const Sandbox = {
   },
 };
 Sandbox.init();
+
+/* ===================== 4l. BONUS: PASS-THE-CODE =====================
+   Swap secret words with a friend, safely. "Make a code" turns one word from the fixed safe list
+   (SecretRules.words) into a row of numbers (A=65, B=66 ...). The kid says it or writes it on paper:
+   nothing is sent anywhere. "Crack a code" takes numbers typed in and only ever reveals a word that is
+   on the safe list, so no free text can pass through. Own screen, no network; engine untouched.  */
+const PassRules = {
+  POINTS: 10,
+  codeOf(word) { return [...word].map((ch) => ch.charCodeAt(0)); },
+  // Keep only digits. Commas and spaces separate numbers; anything else (letters, symbols, links) is thrown away.
+  clean(raw) { return String(raw).replace(/[^0-9]+/g, ' ').trim(); },
+  numbersOf(raw) { const c = this.clean(raw); return c ? c.split(' ').map(Number) : []; },
+  // The safe word these numbers spell, or '' when they do not match one exactly.
+  decode(raw) {
+    const nums = this.numbersOf(raw);
+    const hit = SecretRules.words.find((w) => w.word.length === nums.length && this.codeOf(w.word).every((n, i) => n === nums[i]));
+    return hit ? hit.word : '';
+  },
+  pythonOf(word) { return `print(${[...word].map((ch) => `ord("${ch}")`).join(', ')})`; },
+  // True when every number is a capital letter (65-90) but the word is not on the list.
+  looksLikeLetters(raw) { const n = this.numbersOf(raw); return n.length > 0 && n.every((x) => x >= 65 && x <= 90); },
+};
+const PassCode = {
+  session: '', mode: '', word: '',
+  init() {
+    SecretRules.words.forEach((w) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.textContent = w.word; b.dataset.word = w.word;
+      b.addEventListener('click', () => this.makeCode(w.word));
+      $('pass-words').append(b);
+    });
+    $('btn-pass').addEventListener('click', () => this.open());
+    $('pass-back').addEventListener('click', () => (this.mode ? this.home() : this.close()));
+    $('pass-send-btn').addEventListener('click', () => this.showSend());
+    $('pass-get-btn').addEventListener('click', () => this.showGet());
+    $('pass-decode').addEventListener('click', () => this.decode());
+    $('pass-practice').addEventListener('click', () => this.practice());
+    $('pass-tip-btn').addEventListener('click', () => this.showTip());
+    $('pass-input').addEventListener('input', () => {
+      const el = $('pass-input'), c = el.value.replace(/,/g, ' ').replace(/[^0-9 ]/g, '');
+      if (c !== el.value) el.value = c;
+    });
+    $('pass-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') this.decode(); });
+  },
+  open() {
+    this.session = `${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+    UI.hide('screen-title'); UI.show('screen-pass'); $('screen-pass').scrollTop = 0;
+    this.home();
+  },
+  close() { UI.hide('screen-pass'); UI.show('screen-title'); $('btn-pass').focus(); },
+  home() {
+    this.mode = '';
+    $('pass-home').hidden = false; $('pass-send').hidden = true; $('pass-get').hidden = true;
+    $('pass-tip').hidden = true; $('pass-tip-btn').hidden = true; $('pass-status').textContent = '';
+    $('pass-h').textContent = 'Pass-the-Code';
+    $('pass-intro').textContent = 'Swap secret words with a friend using only numbers. Nothing goes online: you say it out loud or write it on paper.';
+    $('pass-back').textContent = 'Back to menu';
+  },
+  showSend() {
+    this.mode = 'send';
+    $('pass-home').hidden = true; $('pass-send').hidden = false; $('pass-made').hidden = true;
+    $('pass-h').textContent = 'Make a code';
+    $('pass-intro').textContent = 'Pick a word. We turn each letter into a number.';
+    $('pass-back').textContent = 'Back';
+  },
+  showGet() {
+    this.mode = 'get';
+    $('pass-home').hidden = true; $('pass-get').hidden = false;
+    $('pass-h').textContent = 'Crack a code';
+    $('pass-intro').textContent = 'A friend gave you some numbers. Type them in and find the word!';
+    $('pass-back').textContent = 'Back';
+    $('pass-input').value = ''; $('pass-tip-btn').hidden = false; $('pass-tip').hidden = true;
+    $('pass-status').textContent = ''; $('pass-input').focus();
+  },
+  makeCode(word) {
+    this.word = word;
+    $('pass-made').hidden = false;
+    $('pass-code').textContent = PassRules.codeOf(word).join(' ');
+    $('pass-py').textContent = PassRules.pythonOf(word);
+    $('pass-status').textContent = `That is the code for your word. Your friend will crack it back into ${word.length} letters.`;
+    Sound.play('toggle');
+    if (Progress.grant(`pass:${this.session}:send`, PassRules.POINTS)) {
+      UI.updatePointsLabel();
+      if (Progress.checkMilestones().length) Sound.play('reward');
+      $('pass-status').textContent += ` +${PassRules.POINTS} points.`;
+    }
+  },
+  practice() {
+    const w = SecretRules.words[Math.floor(Math.random() * SecretRules.words.length)].word;
+    $('pass-input').value = PassRules.codeOf(w).join(' ');
+    $('pass-status').textContent = 'There is a practice code. Press Decode it!';
+  },
+  decode() {
+    const raw = $('pass-input').value, st = $('pass-status');
+    if (!PassRules.clean(raw)) { st.textContent = 'Type some numbers first, like 66 73 84.'; return; }
+    const word = PassRules.decode(raw);
+    if (word) {
+      Sound.play('yay'); UI.confetti();
+      st.textContent = `Cracked it! The word is ${word}. ${SecretRules.words.find((w) => w.word === word).clue}`;
+      if (Progress.grant(`pass:${this.session}:get`, PassRules.POINTS)) {
+        UI.updatePointsLabel();
+        if (Progress.checkMilestones().length) Sound.play('reward');
+        st.textContent += ` +${PassRules.POINTS} points.`;
+      }
+      return;
+    }
+    st.textContent = PassRules.looksLikeLetters(raw)
+      ? 'Those numbers are letters, but not one of our safe words. Only safe words work here. Check the numbers and try again.'
+      : 'Hmm, that is not quite a code we know. Capital letters are the numbers 65 to 90. Try again!';
+  },
+  showTip() {
+    $('pass-tip').textContent = 'A is 65, B is 66, C is 67, and so on up to Z at 90. Find each number, then write down its letter.';
+    $('pass-tip').hidden = false;
+  },
+};
+PassCode.init();
 
 /* ===================== 5. INPUT =====================
    Turns keys and touches into two simple things: "which lane does the player want"
