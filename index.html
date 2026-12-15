@@ -365,6 +365,12 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
 .sm-read b { font: 900 28px var(--mono); color: var(--ink); }
 .sm-word { margin: 4px 0 8px; font: 900 30px var(--mono); letter-spacing: 0.18em; color: var(--green); word-break: break-all; }
 .sm-py { margin: 4px 0 10px; padding: 8px 10px; font: 800 15px/1.4 var(--mono); color: #C9FFE6; background: #050807; border-left: 4px solid var(--mint); white-space: pre-wrap; word-break: break-word; }
+.bonus-menu { margin-top: 10px; }
+.bonus-menu summary { list-style: none; cursor: pointer; text-align: center; }
+.bonus-menu summary::-webkit-details-marker { display: none; }
+.bonus-menu summary::after { content: " \25BE"; }
+.bonus-menu[open] summary::after { content: " \25B4"; }
+.bonus-menu summary:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -428,10 +434,13 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
       </div>
       <button id="btn-play" class="btn primary big" type="button">Play</button>
       <div id="title-levels"></div>
-      <button id="btn-team" class="btn big" type="button" style="margin-top:10px">Bonus: Team Build (2 players, 1 screen)</button>
-      <button id="btn-secret" class="btn big" type="button" style="margin-top:10px">Bonus: Secret Message (decode a word)</button>
-      <button id="btn-mirror" class="btn big" type="button" style="margin-top:10px">Bonus: Mirror Maze (spot the mirrors)</button>
-      <button id="btn-sandbox" class="btn big" type="button" style="margin-top:10px">Bonus: Sandbox (just play)</button>
+      <details id="bonus-menu" class="bonus-menu">
+        <summary class="btn big">Bonus games (4)</summary>
+        <button id="btn-team" class="btn big" type="button" style="margin-top:10px">Bonus: Team Build (2 players, 1 screen)</button>
+        <button id="btn-secret" class="btn big" type="button" style="margin-top:10px">Bonus: Secret Message (decode a word)</button>
+        <button id="btn-mirror" class="btn big" type="button" style="margin-top:10px">Bonus: Mirror Maze (spot the mirrors)</button>
+        <button id="btn-sandbox" class="btn big" type="button" style="margin-top:10px">Bonus: Sandbox (just play)</button>
+      </details>
       <button id="btn-inventory" class="btn ghost" type="button">My rewards</button>
       <button id="btn-save" class="btn ghost" type="button">Save game</button>
       <p id="save-status" class="note small" role="status" aria-live="polite" hidden></p>

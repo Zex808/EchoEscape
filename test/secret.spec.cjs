@@ -11,7 +11,7 @@ function ok(name, cond, detail) {
   else { failed++; console.log('  FAIL -', name, detail !== undefined ? '(' + JSON.stringify(detail) + ')' : ''); }
 }
 const launch = () => chromium.launch({ headless: true, executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
-async function openPage(browser, width = 360, height = 740) {
+async function openPage(browser, width = 360, height = 740, openBonus = true) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const requests = [], errors = [];
@@ -23,6 +23,8 @@ async function openPage(browser, width = 360, height = 740) {
   await page.route('**/cdn.jsdelivr.net/**', (r) => r.abort());
   await page.goto(FILE_URL);
   await page.waitForFunction(() => typeof SecretMsg !== 'undefined' && typeof Game !== 'undefined' && Player.data);
+  // The bonus buttons live in a collapsed <details> on the title screen; most tests just need them reachable.
+  if (openBonus) await page.evaluate(() => { document.getElementById('bonus-menu').open = true; });
   return { page, ctx, requests, errors };
 }
 

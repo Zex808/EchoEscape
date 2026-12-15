@@ -66,6 +66,7 @@ No payments, no real-world redemption, nothing bought with real money - every nu
 | Bonus: Team Build (2 players, 1 screen) rules and screen | `4h. BONUS: TEAM BUILD`, the `screen-team` markup, and the `.team-*` styles |
 | Bonus: Secret Message (decode a word) words, rules and screen | `4i. BONUS: SECRET MESSAGE` (the safe word list is `SecretRules.words`), the `screen-secret` markup, and the `.sm-*` styles |
 | Bonus: Mirror Maze (palindromes) and Sandbox (free play) | `4j. BONUS: MIRROR MAZE` and `4k. BONUS: SANDBOX`, the `screen-mirror` / `screen-sandbox` markup (they reuse the `.sm-*` light styles) |
+| Title-screen bonus section (the four bonus buttons) | the `#bonus-menu` `<details>` in the `screen-title` markup and the `.bonus-menu` styles |
 | Level 2 content (questions, makes, Kali's story, Python) | `2c. LEVEL 2` |
 | The beat-script template every later level uses | `2b. BEAT LEVEL TEMPLATE` |
 | Sounds | `4. SOUND` |
