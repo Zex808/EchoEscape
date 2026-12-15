@@ -66,7 +66,8 @@ No payments, no real-world redemption, nothing bought with real money - every nu
 | Bonus: Team Build (2 players, 1 screen) rules and screen | `4h. BONUS: TEAM BUILD`, the `screen-team` markup, and the `.team-*` styles |
 | Bonus: Secret Message (decode a word) words, rules and screen | `4i. BONUS: SECRET MESSAGE` (the safe word list is `SecretRules.words`), the `screen-secret` markup, and the `.sm-*` styles |
 | Bonus: Mirror Maze (palindromes) and Sandbox (free play) | `4j. BONUS: MIRROR MAZE` and `4k. BONUS: SANDBOX`, the `screen-mirror` / `screen-sandbox` markup (they reuse the `.sm-*` light styles) |
-| Title-screen bonus section (the four bonus buttons) | the `#bonus-menu` `<details>` in the `screen-title` markup and the `.bonus-menu` styles |
+| Bonus: Pass-the-Code (swap secret number codes) | `4l. BONUS: PASS-THE-CODE`, the `screen-pass` markup, the `#btn-pass` button inside `#bonus-menu` |
+| Title-screen bonus section (the five bonus buttons) | the `#bonus-menu` `<details>` in the `screen-title` markup and the `.bonus-menu` styles |
 | Level 2 content (questions, makes, Kali's story, Python) | `2c. LEVEL 2` |
 | The beat-script template every later level uses | `2b. BEAT LEVEL TEMPLATE` |
 | Sounds | `4. SOUND` |
@@ -102,6 +103,8 @@ No payments, no real-world redemption, nothing bought with real money - every nu
 `test/secret.spec.cjs` covers the bonus Secret Message: the player copies a secret row of 1s and 0s onto their own 7 lights, and the number and letter appear. Words come only from a fixed safe list of 8 (no free typing). Tests check the binary of every letter used, kind wording on a miss ("N lights are different", never "wrong"), the opt-in tip, one 10-point award per word per play-through, no network requests, keyboard use, and 360px / 320px layouts. It is its own screen: the locked race engine and the game loop are untouched.
 
 `test/mirror.spec.cjs` covers two bonus screens. Mirror Maze: three "spot the mirror" questions (exactly one right answer each) then four "build a mirror number" rounds (65, 73, 99, 85), kind wording on a miss, opt-in tips, one 10-point award per play-through. Sandbox: no goals and no points; flip the 7 lights and see the binary, number, character and Python. Both check no network requests, keyboard use, and 360px / 320px layouts. They are their own screens: the locked race engine and the game loop are untouched.
+
+`test/pass.spec.cjs` covers Pass-the-Code: a safe word becomes a number code (ECHO = 69 67 72 79) with its real Python line; typed numbers decode only when they spell a word on the safe list (a made-up word of capital letters is never revealed); letters and symbols cannot be typed; 10 points once for making and once for cracking per play-through; no network requests; 360px / 320px layouts.
 
 `test/saveload.spec.cjs` (Playwright, run with `node test/saveload.spec.cjs`) covers the save/load system and the racer picker: no welcome-back screen for a brand-new player, the welcome-back screen's summary/Continue/Start-a-new-game (confirm accepted and declined) for a returning one, the manual Save button, autosave with no button pressed, the 5 racers offered with Null locked/unlocked by `allLevelsComplete()` (not points), a racer choice surviving a reload, 360px layout for both new screens, and that Level 1 always races as Echo regardless of the saved pick.
 
