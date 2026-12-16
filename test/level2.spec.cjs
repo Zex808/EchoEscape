@@ -1,8 +1,8 @@
 // Playwright checks for Level 2 "Meet 8" and the plug-in hooks it uses.
 //
 // Run: node test/level2.spec.cjs
-// Needs no network. The Python auto-run on the end screen is only checked for
-// "it tried" (Pyodide comes from a CDN), never for a faked answer.
+// Needs no network. The Python auto-run on the end screen must print the
+// real answer offline: the runner is built into the file, nothing downloads.
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
@@ -17,8 +17,8 @@ function ok(name, cond, detail) {
 async function withPage(run) {
   const browser = await chromium.launch({ headless: true, executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const page = await browser.newPage();
-  // Keep tests offline and quick: block the Python CDN so it fails fast and honestly.
-  await page.route('**/cdn.jsdelivr.net/**', (r) => r.abort());
+  // Keep tests offline: block every http(s) request. The Python reveal must still work.
+  await page.route('**/*', (r) => /^https?:/.test(r.request().url()) ? r.abort() : r.continue());  // no open internet, ever
   try {
     await page.goto(FILE_URL);
     await page.waitForFunction(() => typeof Game !== 'undefined' && Progress && Player.data);
@@ -186,7 +186,7 @@ async function testLevel2EndToEnd() {
     ok('Python reveal is print(int("1010", 2))', end.code.includes('print(int("1010", 2))'), end.code);
     ok('numbers built are listed in binary', end.made.includes('10 = 1010'), end.made);
     ok('run 1 shows no time, says it was practice', /Practice run done/.test(end.extra) && !/finished in/.test(end.extra), end.extra);
-    ok('Echo tried to run the Python (no faked answer offline)', end.out.length > 0 && !/^10$/.test(end.out.trim()), end.out);
+    ok('Echo ran the Python offline and printed 10 (built-in runner, no download)', end.out.trim() === '10', end.out);
     ok('run counted', end.runs === 1);
 
     await page.click('#btn-again');

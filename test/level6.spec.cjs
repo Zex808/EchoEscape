@@ -24,7 +24,7 @@ const SPEC = {
 async function openPage(browser, width = 360, height = 740, dpr = 1) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr });
   const page = await ctx.newPage();
-  await page.route('**/cdn.jsdelivr.net/**', (r) => r.abort());
+  await page.route('**/*', (r) => /^https?:/.test(r.request().url()) ? r.abort() : r.continue());  // no open internet, ever
   await page.goto(FILE_URL);
   await page.waitForFunction(() => typeof Game !== 'undefined' && typeof Level6Rules !== 'undefined' && Player.data);
   return { page, ctx };

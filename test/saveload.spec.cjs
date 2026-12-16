@@ -18,7 +18,7 @@ function ok(name, cond, detail) {
 async function openPage(browser, { width = 1000, height = 800 } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height } });
   const page = await ctx.newPage();
-  await page.route('**/cdn.jsdelivr.net/**', (r) => r.abort());
+  await page.route('**/*', (r) => /^https?:/.test(r.request().url()) ? r.abort() : r.continue());  // no open internet, ever
   await page.goto(FILE_URL);
   await page.waitForFunction(() => typeof Game !== 'undefined' && Progress && Player.data);
   return { page, ctx };
