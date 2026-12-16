@@ -2,7 +2,7 @@
 // features added on top of Echo's Binary Race, Level 1.
 //
 // Run: node test/features.spec.cjs
-// Needs no network: nothing here loads Pyodide, so it works offline.
+// Needs no network: the Python runner is built in, so it works offline.
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');

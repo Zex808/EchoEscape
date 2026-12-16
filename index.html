@@ -27,7 +27,7 @@
     4g. SAVE/LOAD ..... one local save slot: autosave (every grant/run already saves itself),
                         a manual Save button and a "welcome back" screen on relaunch.
     5. INPUT .......... keyboard + touch. Only says "which lane" and "which key".
-    6. PYTHON ......... real Python (Pyodide) running in a background worker.
+    6. PYTHON ......... Echo's built-in Python runner. No internet, ever.
     7. UI: WORLD ...... the canvas drawing (space, track, bits, the racer).
     8. UI: SCREENS .... the HTML panels and the HUD.
     9. GAME LOOP ...... ties it together: update rules, react to events, draw.
@@ -3022,98 +3022,342 @@ const Input = {
 
 
 /* ===================== 6. PYTHON =====================
-   Real Python, zero install: Pyodide is the real CPython interpreter compiled for
-   the browser. It is fetched once from a CDN, then runs on the player's own device.
-   Standard library only: every snippet in Levels 1-5 is plain built-in Python, so
-   no extra packages are ever loaded.
+   Echo's built-in Python runner: a small interpreter, written right here in
+   this file, for the Python the levels teach (print, int(..., 2), chr, ord,
+   len, variables, lists, for loops, if / elif / else, + - * / // % ** and
+   comparisons). It really runs the code the player typed - change a number
+   and the answer changes - but it NEVER touches the internet: no downloads, no
+   fetch, no worker download. That keeps the no-open-internet rule for kids.
+   Anything outside the taught subset gets an honest Python-style error
+   instead of a faked answer.     */
+const MiniPy = (() => {
+  const KEYWORDS = new Set(['for', 'in', 'if', 'elif', 'else', 'and', 'or', 'not', 'True', 'False', 'None']);
+  function fail(kind, msg) { const e = new Error(kind + ': ' + msg); e.pyKind = kind; throw e; }
 
-   It runs inside a Web Worker (a background thread) for two reasons:
-     1. loading it never makes the race stutter
-     2. if a program loops forever, we can stop the worker and start a fresh one
-
-   NEEDS THE INTERNET the first time (several MB). If it cannot load, the end screen
-   says so honestly. The game never fakes Python's answer.                            */
-const PY_WORKER_SOURCE = `
-  let py = null;
-  self.onmessage = async (e) => {
-    const m = e.data;
-    if (m.type === 'boot') {
-      try {
-        importScripts(m.indexURL + 'pyodide.js');
-        py = await loadPyodide({ indexURL: m.indexURL });
-        self.postMessage({ type: 'ready', version: py.version });
-      } catch (err) {
-        self.postMessage({ type: 'boot-error', error: String((err && err.message) || err) });
+  // ---- tokenizer (one logical line at a time) ----
+  function tokenize(src) {
+    const toks = []; let i = 0;
+    while (i < src.length) {
+      const c = src[i];
+      if (c === ' ' || c === '\t') { i++; continue; }
+      if (c === '#') break;
+      if (c === '"' || c === "'") {
+        let j = i + 1, out = '';
+        while (j < src.length && src[j] !== c) {
+          if (src[j] === '\\' && j + 1 < src.length) { const n = src[j + 1]; out += n === 'n' ? '\n' : n === 't' ? '\t' : n; j += 2; }
+          else { out += src[j]; j++; }
+        }
+        if (j >= src.length) fail('SyntaxError', 'unterminated string literal');
+        toks.push({ t: 'str', v: out }); i = j + 1; continue;
       }
-    } else if (m.type === 'run') {
-      const out = [];
-      py.setStdout({ batched: (line) => out.push(line) });
-      py.setStderr({ batched: (line) => out.push(line) });
-      const scope = py.globals.get('dict')();          // a clean set of variables for every run
-      try {
-        py.runPython(m.code, { globals: scope });
-        self.postMessage({ type: 'result', id: m.id, ok: true, out });
-      } catch (err) {
-        const lines = String((err && err.message) || err).trim().split('\\n');
-        self.postMessage({ type: 'result', id: m.id, ok: false, out, error: lines[lines.length - 1] });
-      } finally {
-        scope.destroy();
+      if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[i + 1] || ''))) {
+        const m = src.slice(i).match(/^\d+\.\d+|^\d+|^\.\d+/);
+        toks.push({ t: 'num', v: parseFloat(m[0]) }); i += m[0].length; continue;
+      }
+      if (/[A-Za-z_]/.test(c)) {
+        const m = src.slice(i).match(/^[A-Za-z_][A-Za-z0-9_]*/);
+        toks.push({ t: 'name', v: m[0] }); i += m[0].length; continue;
+      }
+      const two = src.slice(i, i + 2);
+      if (['**', '//', '>=', '<=', '==', '!=', '+=', '-=', '*='].includes(two)) { toks.push({ t: 'op', v: two }); i += 2; continue; }
+      if ('+-*/%<>=(),:[]'.includes(c)) { toks.push({ t: 'op', v: c }); i++; continue; }
+      fail('SyntaxError', 'invalid character ' + JSON.stringify(c));
+    }
+    toks.push({ t: 'end', v: '' });
+    return toks;
+  }
+
+  // ---- expression parser (recursive descent, Python precedence) ----
+  function parseExpr(toks, pos) { return parseOr(toks, pos); }
+  function peek(toks, pos) { return toks[pos.i]; }
+  function eatOp(toks, pos, v) { if (peek(toks, pos).t === 'op' && peek(toks, pos).v === v) { pos.i++; return true; } return false; }
+  function expectOp(toks, pos, v) { if (!eatOp(toks, pos, v)) fail('SyntaxError', 'expected ' + JSON.stringify(v)); }
+  function parseOr(toks, pos) {
+    let left = parseAnd(toks, pos);
+    while (peek(toks, pos).t === 'name' && peek(toks, pos).v === 'or') { pos.i++; left = { k: 'or', l: left, r: parseAnd(toks, pos) }; }
+    return left;
+  }
+  function parseAnd(toks, pos) {
+    let left = parseNot(toks, pos);
+    while (peek(toks, pos).t === 'name' && peek(toks, pos).v === 'and') { pos.i++; left = { k: 'and', l: left, r: parseNot(toks, pos) }; }
+    return left;
+  }
+  function parseNot(toks, pos) {
+    if (peek(toks, pos).t === 'name' && peek(toks, pos).v === 'not') { pos.i++; return { k: 'not', x: parseNot(toks, pos) }; }
+    return parseCmp(toks, pos);
+  }
+  function parseCmp(toks, pos) {
+    let left = parseAdd(toks, pos);
+    while (peek(toks, pos).t === 'op' && ['>=', '<=', '==', '!=', '>', '<'].includes(peek(toks, pos).v)) {
+      const op = toks[pos.i++].v; left = { k: 'bin', op, l: left, r: parseAdd(toks, pos) };
+    }
+    return left;
+  }
+  function parseAdd(toks, pos) {
+    let left = parseMul(toks, pos);
+    while (peek(toks, pos).t === 'op' && (peek(toks, pos).v === '+' || peek(toks, pos).v === '-')) {
+      const op = toks[pos.i++].v; left = { k: 'bin', op, l: left, r: parseMul(toks, pos) };
+    }
+    return left;
+  }
+  function parseMul(toks, pos) {
+    let left = parseUnary(toks, pos);
+    while (peek(toks, pos).t === 'op' && ['*', '/', '//', '%'].includes(peek(toks, pos).v)) {
+      const op = toks[pos.i++].v; left = { k: 'bin', op, l: left, r: parseUnary(toks, pos) };
+    }
+    return left;
+  }
+  function parseUnary(toks, pos) {
+    if (eatOp(toks, pos, '-')) return { k: 'neg', x: parseUnary(toks, pos) };
+    if (eatOp(toks, pos, '+')) return parseUnary(toks, pos);
+    return parsePow(toks, pos);
+  }
+  function parsePow(toks, pos) {
+    const base = parseAtom(toks, pos);
+    if (eatOp(toks, pos, '**')) return { k: 'bin', op: '**', l: base, r: parseUnary(toks, pos) };
+    return base;
+  }
+  function parseAtom(toks, pos) {
+    const tok = toks[pos.i++];
+    if (tok.t === 'num' || tok.t === 'str') return { k: 'lit', v: tok.v };
+    if (tok.t === 'op' && tok.v === '(') { const x = parseExpr(toks, pos); expectOp(toks, pos, ')'); return x; }
+    if (tok.t === 'op' && tok.v === '[') {
+      const items = [];
+      if (!eatOp(toks, pos, ']')) {
+        items.push(parseExpr(toks, pos));
+        while (eatOp(toks, pos, ',')) items.push(parseExpr(toks, pos));
+        expectOp(toks, pos, ']');
+      }
+      return { k: 'list', items };
+    }
+    if (tok.t === 'name') {
+      if (tok.v === 'True') return { k: 'lit', v: true };
+      if (tok.v === 'False') return { k: 'lit', v: false };
+      if (tok.v === 'None') return { k: 'lit', v: null };
+      if (eatOp(toks, pos, '(')) {
+        const args = [];
+        if (!eatOp(toks, pos, ')')) {
+          args.push(parseExpr(toks, pos));
+          while (eatOp(toks, pos, ',')) args.push(parseExpr(toks, pos));
+          expectOp(toks, pos, ')');
+        }
+        return { k: 'call', name: tok.v, args };
+      }
+      let node = { k: 'name', v: tok.v };
+      while (eatOp(toks, pos, '[')) { const idx = parseExpr(toks, pos); expectOp(toks, pos, ']'); node = { k: 'index', x: node, idx }; }
+      return node;
+    }
+    fail('SyntaxError', 'invalid syntax');
+  }
+
+  // ---- values ----
+  const truthy = (v) => !(v === false || v === null || v === 0 || v === '' || (Array.isArray(v) && v.length === 0));
+  function pyStr(v) {
+    if (v === null) return 'None';
+    if (v === true) return 'True';
+    if (v === false) return 'False';
+    if (Array.isArray(v)) return '[' + v.map((x) => typeof x === 'string' ? "'" + x + "'" : pyStr(x)).join(', ') + ']';
+    return String(v);
+  }
+  function needNum(v, op) { if (typeof v !== 'number') fail('TypeError', "unsupported operand type(s) for " + op + ": '" + (Array.isArray(v) ? 'list' : typeof v) + "'"); return v; }
+
+  function evalNode(node, env, out) {
+    switch (node.k) {
+      case 'lit': return node.v;
+      case 'list': return node.items.map((x) => evalNode(x, env, out));
+      case 'name':
+        if (!(node.v in env)) fail('NameError', "name '" + node.v + "' is not defined");
+        return env[node.v];
+      case 'index': {
+        const x = evalNode(node.x, env, out), idx = evalNode(node.idx, env, out);
+        if ((typeof x === 'string' || Array.isArray(x)) && typeof idx === 'number') {
+          const i = idx < 0 ? x.length + idx : idx;
+          if (i < 0 || i >= x.length) fail('IndexError', 'index out of range');
+          return x[i];
+        }
+        fail('TypeError', 'that cannot be indexed like that');
+        break;
+      }
+      case 'neg': return -needNum(evalNode(node.x, env, out), '-');
+      case 'not': return !truthy(evalNode(node.x, env, out));
+      case 'and': { const l = evalNode(node.l, env, out); return truthy(l) ? evalNode(node.r, env, out) : l; }
+      case 'or': { const l = evalNode(node.l, env, out); return truthy(l) ? l : evalNode(node.r, env, out); }
+      case 'bin': {
+        const l = evalNode(node.l, env, out), r = evalNode(node.r, env, out), op = node.op;
+        if (op === '==') return JSON.stringify(l) === JSON.stringify(r);
+        if (op === '!=') return JSON.stringify(l) !== JSON.stringify(r);
+        if (['>=', '<=', '>', '<'].includes(op)) {
+          if (typeof l !== typeof r || (typeof l !== 'number' && typeof l !== 'string')) fail('TypeError', "'" + op + "' not supported between those values");
+          return op === '>=' ? l >= r : op === '<=' ? l <= r : op === '>' ? l > r : l < r;
+        }
+        if (op === '+') {
+          if (typeof l === 'string' && typeof r === 'string') return l + r;
+          if (Array.isArray(l) && Array.isArray(r)) return l.concat(r);
+          return needNum(l, op) + needNum(r, op);
+        }
+        if (op === '*' && ((typeof l === 'string' && typeof r === 'number') || (typeof l === 'number' && typeof r === 'string'))) {
+          const s = typeof l === 'string' ? l : r, n = typeof l === 'number' ? l : r;
+          if (n < 0 || n > 1000) fail('ValueError', 'that repeat is too big');
+          return s.repeat(Math.floor(n));
+        }
+        needNum(l, op); needNum(r, op);
+        if ((op === '/' || op === '//' || op === '%') && r === 0) fail('ZeroDivisionError', 'division by zero');
+        if (op === '-') return l - r;
+        if (op === '*') return l * r;
+        if (op === '/') return l / r;
+        if (op === '//') return Math.floor(l / r);
+        if (op === '%') return ((l % r) + r) % r;
+        if (op === '**') return Math.pow(l, r);
+        break;
+      }
+      case 'call': {
+        const args = node.args.map((a) => evalNode(a, env, out));
+        switch (node.name) {
+          case 'print': out.push(args.map(pyStr).join(' ')); return null;
+          case 'chr':
+            if (typeof args[0] !== 'number') fail('TypeError', 'chr() needs a number');
+            return String.fromCharCode(args[0]);
+          case 'ord':
+            if (typeof args[0] !== 'string' || args[0].length !== 1) fail('TypeError', 'ord() needs one character');
+            return args[0].charCodeAt(0);
+          case 'len':
+            if (typeof args[0] === 'string' || Array.isArray(args[0])) return args[0].length;
+            fail('TypeError', 'len() needs a string or a list'); break;
+          case 'int': {
+            if (args.length >= 2) {
+              const v = parseInt(String(args[0]), args[1]);
+              if (Number.isNaN(v) || !/^[0-9a-fA-F]+$/.test(String(args[0]).trim())) fail('ValueError', 'invalid literal for int(): ' + JSON.stringify(String(args[0])));
+              return v;
+            }
+            if (typeof args[0] === 'number') return Math.trunc(args[0]);
+            const v = parseInt(String(args[0]).trim(), 10);
+            if (Number.isNaN(v)) fail('ValueError', 'invalid literal for int(): ' + JSON.stringify(String(args[0])));
+            return v;
+          }
+          case 'str': return args.length ? pyStr(args[0]) : '';
+          case 'bin': return '0b' + needNum(args[0], 'bin()').toString(2);
+          case 'range': {
+            const [a, b, step] = args.length === 1 ? [0, args[0], 1] : [args[0], args[1], args[2] || 1];
+            const list = [];
+            for (let n = a; step > 0 ? n < b : n > b; n += step) { list.push(n); if (list.length > 10000) fail('ValueError', 'that range is too big'); }
+            return list;
+          }
+          default: fail('NameError', "name '" + node.name + "' is not defined");
+        }
+        break;
       }
     }
-  };
-`;
-const Py = {
-  // Pinned version, so the game keeps working exactly as tested. Stay on the 0.29 line:
-  // newer Pyodide (314+) needs a "module" worker, and browsers refuse to start those
-  // when the game is opened by double-clicking the file.
-  indexURL: 'https://cdn.jsdelivr.net/npm/pyodide@0.29.5/',
-  runTimeoutMs: 6000,
-  state: 'idle',            // 'idle' | 'loading' | 'ready' | 'error'
-  onState: () => {},        // the UI plugs in here to show the status line
-  worker: null, ready: null, pending: null, runId: 0,
+    fail('SyntaxError', 'invalid syntax');
+  }
 
-  setState(state) { this.state = state; this.onState(state); },
+  // ---- statements: indentation blocks, like real Python ----
+  function logicalLines(code) {
+    const lines = [];
+    for (const raw of String(code).replace(/\t/g, '    ').split('\n')) {
+      const trimmed = raw.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      lines.push({ indent: raw.length - raw.trimStart().length, text: trimmed });
+    }
+    return lines;
+  }
+  function parseBlock(lines, start, indent) {
+    const stmts = []; let i = start;
+    while (i < lines.length && lines[i].indent >= indent) {
+      if (lines[i].indent > indent) fail('IndentationError', 'unexpected indent');
+      const line = lines[i];
+      const head = line.text.match(/^(if|elif|else|for)\b/);
+      if (head && (head[1] === 'if' || head[1] === 'for')) {
+        const body = parseBlock(lines, i + 1, nextIndent(lines, i));
+        stmts.push({ kind: head[1], text: line.text, body: body.stmts });
+        i = body.next;
+        if (head[1] === 'if') {
+          // gather elif / else arms at this same indent
+          const arms = [{ text: line.text, body: body.stmts }];
+          while (i < lines.length && lines[i].indent === indent && /^(elif|else)\b/.test(lines[i].text)) {
+            const armBody = parseBlock(lines, i + 1, nextIndent(lines, i));
+            arms.push({ text: lines[i].text, body: armBody.stmts });
+            i = armBody.next;
+          }
+          stmts[stmts.length - 1] = { kind: 'if', arms };
+        }
+      } else if (head) {
+        fail('SyntaxError', "'" + head[1] + "' without a matching 'if'");
+      } else {
+        stmts.push({ kind: 'simple', text: line.text });
+        i++;
+      }
+    }
+    return { stmts, next: i };
+  }
+  function nextIndent(lines, i) {
+    if (i + 1 >= lines.length || lines[i + 1].indent <= lines[i].indent) fail('IndentationError', 'expected an indented block');
+    return lines[i + 1].indent;
+  }
+  function exprFrom(text) {
+    const toks = tokenize(text), pos = { i: 0 };
+    const node = parseExpr(toks, pos);
+    if (peek(toks, pos).t !== 'end') fail('SyntaxError', 'invalid syntax');
+    return node;
+  }
+  function execBlock(stmts, env, out, budget) {
+    for (const st of stmts) {
+      if (--budget.n < 0) fail('RuntimeError', 'that program ran too long, so Echo stopped it');
+      if (st.kind === 'simple') execSimple(st.text, env, out);
+      else if (st.kind === 'for') {
+        const m = st.text.match(/^for\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+(.+):$/);
+        if (!m) fail('SyntaxError', 'invalid syntax');
+        const seq = evalNode(exprFrom(m[2]), env, out);
+        if (!Array.isArray(seq) && typeof seq !== 'string') fail('TypeError', 'that is not something a for loop can walk through');
+        for (const item of seq) { env[m[1]] = item; execBlock(st.body, env, out, budget); }
+      } else if (st.kind === 'if') {
+        for (const arm of st.arms) {
+          if (/^else\s*:$/.test(arm.text)) { execBlock(arm.body, env, out, budget); break; }
+          const m = arm.text.match(/^(?:if|elif)\s+(.+):$/);
+          if (!m) fail('SyntaxError', 'invalid syntax');
+          if (truthy(evalNode(exprFrom(m[1]), env, out))) { execBlock(arm.body, env, out, budget); break; }
+        }
+      }
+    }
+  }
+  function execSimple(text, env, out) {
+    const aug = text.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*(\+=|-=|\*=)\s*(.+)$/);
+    if (aug) {
+      if (!(aug[1] in env)) fail('NameError', "name '" + aug[1] + "' is not defined");
+      const op = aug[2][0];
+      env[aug[1]] = evalNode({ k: 'bin', op, l: { k: 'lit', v: env[aug[1]] }, r: exprFrom(aug[3]) }, env, out);
+      return;
+    }
+    const assign = text.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)\s*(.+)$/);
+    if (assign && !KEYWORDS.has(assign[1])) { env[assign[1]] = evalNode(exprFrom(assign[2]), env, out); return; }
+    evalNode(exprFrom(text), env, out);
+  }
 
-  // Start loading Python. Safe to call again: it only restarts after a failure.
-  boot() {
-    if (this.state === 'loading' || this.state === 'ready') return this.ready;
-    this.setState('loading');
-    this.ready = new Promise((resolve, reject) => {
-      const fail = () => { if (this.worker) this.worker.terminate(); this.worker = null; this.setState('error'); reject(new Error('python-unavailable')); };
+  return {
+    // Run Python-subset code. Returns { ok, out } or { ok:false, out, error }.
+    run(code) {
+      const out = [];
       try {
-        const url = URL.createObjectURL(new Blob([PY_WORKER_SOURCE], { type: 'text/javascript' }));
-        this.worker = new Worker(url);
-      } catch (err) { fail(); return; }
-      this.worker.onerror = fail;
-      this.worker.onmessage = (e) => {
-        const m = e.data;
-        if (m.type === 'ready') { this.setState('ready'); resolve(); }
-        else if (m.type === 'boot-error') fail();
-        else if (m.type === 'result' && this.pending && this.pending.id === m.id) this.pending.finish(m);
-      };
-      this.worker.postMessage({ type: 'boot', indexURL: this.indexURL });
-    });
-    this.ready.catch(() => {});     // failures are reported through setState('error')
-    return this.ready;
-  },
+        const lines = logicalLines(code);
+        const { stmts, next } = parseBlock(lines, 0, lines.length ? lines[0].indent : 0);
+        if (next < lines.length) fail('IndentationError', 'unexpected indent');
+        execBlock(stmts, {}, out, { n: 20000 });
+        return { ok: true, out };
+      } catch (err) {
+        return { ok: false, out, error: String((err && err.message) || err) };
+      }
+    },
+  };
+})();
 
-  // Run some Python. Always resolves with one of:
-  //   { ok: true, out: [...] }  { ok: false, out, error }  { unavailable: true }  { timedOut: true }
-  async run(code) {
-    try { await this.boot(); } catch (err) { return { unavailable: true }; }
-    return new Promise((resolve) => {
-      const id = ++this.runId;
-      const timer = setTimeout(() => {
-        // Probably an endless loop. Stop the worker and quietly load a fresh one.
-        if (this.worker) this.worker.terminate();
-        this.worker = null; this.pending = null;
-        this.setState('idle'); this.boot();
-        resolve({ timedOut: true });
-      }, this.runTimeoutMs);
-      this.pending = { id, finish: (result) => { clearTimeout(timer); this.pending = null; resolve(result); } };
-      this.worker.postMessage({ type: 'run', id, code });
-    });
-  },
+// Same little interface the UI already uses. boot() is instant and local:
+// there is nothing to download, so Python is simply ready.
+const Py = {
+  state: 'idle',            // 'idle' | 'ready'  (loading/error no longer exist)
+  onState: () => {},        // the UI plugs in here to show the status line
+  setState(state) { this.state = state; this.onState(state); },
+  boot() { if (this.state !== 'ready') this.setState('ready'); return Promise.resolve(); },
+  // Always resolves with { ok: true, out: [...] } or { ok: false, out, error }.
+  async run(code) { await this.boot(); return MiniPy.run(code); },
 };
 
 
@@ -4058,9 +4302,9 @@ const UI = {
   setPyStatus(state) {
     $('py-status').textContent = {
       idle: '',
-      loading: "Echo's Python brain is loading...",
+      loading: "Echo's Python brain is ready.",
       ready: 'Python is ready.',
-      error: 'Python could not load. It needs the internet the first time. Press Run to try again.',
+      error: 'Python runs right here on your device. Press Run to try again.',
     }[state];
   },
 
@@ -4073,10 +4317,10 @@ const UI = {
     if (!lines.length) { say('Type some Python first.', true); return false; }
     if (lines.length > rules.python.maxLines) { say(`Keep it to ${rules.python.maxLines} lines. That is the ${rules.python.levelLabel || 'Level 1'} rule!`, true); return false; }
     button.disabled = true;
-    say(Py.state === 'ready' ? 'Running...' : 'Waiting for Python to finish loading...');
+    say('Running...');
     const r = await Py.run(code);
     button.disabled = false;
-    if (r.unavailable) say('Python is not loaded yet, so Echo cannot run this. Check the internet, then press Run again.', true);
+    if (r.unavailable) say('Echo could not run this. Press Run to try again.', true);
     else if (r.timedOut) say('That took too long, so Echo stopped it. Try a shorter program.', true);
     else if (!r.ok) {
       say([...r.out, 'Python says: ' + r.error].join('\n'), true);
