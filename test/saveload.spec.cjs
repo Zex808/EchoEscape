@@ -1,6 +1,6 @@
 // Playwright checks for the save/load system (one local slot, autosave, manual Save,
-// welcome-back screen) and the 5-racer avatar picker (Echo/Kali/Bit/Pixel starters,
-// Null unlockable) added on top of the locked engine and Levels 1-5.
+// welcome-back screen) and the 6-racer avatar picker (one locked: Zero Day;
+// the rest are starters) added on top of the locked engine and Levels 1-5.
 //
 // Run: node test/saveload.spec.cjs
 // Needs no network.
@@ -153,7 +153,7 @@ async function testAutosaveNeedsNoButton() {
 }
 
 async function testFiveRacersNullLocked() {
-  console.log('Player setup offers 5 racers; Null is locked until every level is finished once');
+  console.log('Player setup offers 6 racers; Zero Day is locked until every level is finished once');
   await withPage(async (page) => {
     await page.click('#btn-level-2');
     await page.waitForSelector('#screen-player:not([hidden])');
@@ -161,31 +161,31 @@ async function testFiveRacersNullLocked() {
       const btns = [...document.querySelectorAll('#player-avatars button')];
       return {
         ids: btns.map((b) => b.dataset.id),
-        nullDisabled: btns.find((b) => b.dataset.id === 'null').disabled,
-        nullLockNote: btns.find((b) => b.dataset.id === 'null').querySelector('.lock-note')?.textContent || '',
+        nullDisabled: btns.find((b) => b.dataset.id === 'zeroday').disabled,
+        nullLockNote: btns.find((b) => b.dataset.id === 'zeroday').querySelector('.lock-note')?.textContent || '',
         echoPressed: btns.find((b) => b.dataset.id === 'echo').getAttribute('aria-pressed'),
       };
     });
-    ok('5 racers offered', r.ids.length === 5 && r.ids.join(',') === 'echo,kali,bit,pixel,null', r.ids);
-    ok('Null starts disabled', r.nullDisabled === true);
-    ok('Null shows a lock note', r.nullLockNote.includes('\u{1F512}'), r.nullLockNote);
+    ok('6 racers offered', r.ids.length === 6 && r.ids.join(',') === 'echo,kali,bit,sprout,alder,zeroday', r.ids);
+    ok('Zero Day starts disabled', r.nullDisabled === true);
+    ok('Zero Day shows a lock note', r.nullLockNote.includes('\u{1F512}'), r.nullLockNote);
     ok('Echo is the default selection', r.echoPressed === 'true');
 
     // Clicking a locked racer does nothing - selection stays on Echo.
-    await page.click('#player-avatars button[data-id="null"]', { force: true });
+    await page.click('#player-avatars button[data-id="zeroday"]', { force: true });
     const stillEcho = await page.evaluate(() => document.querySelector('#player-avatars button[data-id="echo"]').getAttribute('aria-pressed'));
     ok('clicking the locked Null tile changes nothing', stillEcho === 'true');
 
-    // Pick Pixel instead, confirm it is saved and applied to World.
-    await page.click('#player-avatars button[data-id="pixel"]');
+    // Pick Sprout instead, confirm it is saved and applied to World.
+    await page.click('#player-avatars button[data-id="sprout"]');
     await page.click('#player-go');
     const applied = await page.evaluate(() => ({ character: Player.data.character, worldCharacter: World.character }));
-    ok('Pixel is saved and applied', applied.character === 'pixel' && applied.worldCharacter === 'pixel', applied);
+    ok('Sprout is saved and applied', applied.character === 'sprout' && applied.worldCharacter === 'sprout', applied);
   });
 }
 
 async function testNullStaysLockedAfterFive() {
-  console.log('Null stays locked with only Levels 1-5 (or 1-9) finished');
+  console.log('Zero Day stays locked with only Levels 1-5 (or 1-9) finished');
   for (const done of [5, 9]) {
     await withPage(async (page) => {
       const runs = {}; for (let i = 1; i <= done; i++) runs[i] = 1;
@@ -196,7 +196,7 @@ async function testNullStaysLockedAfterFive() {
       await page.click('#load-continue');
       await page.click('#btn-level-2');
       await page.waitForSelector('#screen-player:not([hidden])');
-      const n = await page.$eval('#player-avatars button[data-id="null"]', (b) => ({ disabled: b.disabled, text: b.textContent }));
+      const n = await page.$eval('#player-avatars button[data-id="zeroday"]', (b) => ({ disabled: b.disabled, text: b.textContent }));
       ok(`Null locked after ${done} levels, even with 500 points`, n.disabled && /10 levels/.test(n.text), n);
       const chosen = await page.evaluate(() => PlayerSetup.chosen);
       ok(`a saved Null pick falls back to Echo while locked (${done})`, chosen === 'echo', chosen);
@@ -205,7 +205,7 @@ async function testNullStaysLockedAfterFive() {
 }
 
 async function testNullGrandfathered() {
-  console.log('Null is grandfathered for saves made under the old Levels 1-5 rule');
+  console.log('Zero Day is grandfathered for saves made under the old Levels 1-5 rule');
   const cases = [[5, true, 'old save with Levels 1-5 done keeps Null'], [4, false, 'old save with only 4 levels does not get Null']];
   for (const [done, open, label] of cases) {
     await withPage(async (page) => {
@@ -217,7 +217,7 @@ async function testNullGrandfathered() {
       await page.click('#load-continue');
       await page.click('#btn-level-2');
       await page.waitForSelector('#screen-player:not([hidden])');
-      const n = await page.$eval('#player-avatars button[data-id="null"]', (b) => b.disabled);
+      const n = await page.$eval('#player-avatars button[data-id="zeroday"]', (b) => b.disabled);
       ok(label, n === !open, n);
     });
   }
@@ -232,7 +232,7 @@ async function testNullGrandfathered() {
 }
 
 async function testNullUnlocksAfterAllTenLevels() {
-  console.log('Null unlocks once every level has a finished run, never from a points total');
+  console.log('Zero Day unlocks once every level has a finished run, never from a points total');
   await withPage(async (page) => {
     await seedSave(page, {
       player: { name: 'Max', runs: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, 10: 1 }, best: {}, character: 'echo' },
@@ -241,13 +241,13 @@ async function testNullUnlocksAfterAllTenLevels() {
     await page.click('#load-continue');
     await page.click('#btn-level-2');
     await page.waitForSelector('#screen-player:not([hidden])');
-    const nullBtn = await page.$eval('#player-avatars button[data-id="null"]', (b) => ({ disabled: b.disabled, lockNote: !!b.querySelector('.lock-note') }));
-    ok('Null unlocks once all 10 levels are finished (not a points check - only 5 points here)', !nullBtn.disabled && !nullBtn.lockNote, nullBtn);
+    const nullBtn = await page.$eval('#player-avatars button[data-id="zeroday"]', (b) => ({ disabled: b.disabled, lockNote: !!b.querySelector('.lock-note') }));
+    ok('Zero Day unlocks once all 10 levels are finished (not a points check - only 5 points here)', !nullBtn.disabled && !nullBtn.lockNote, nullBtn);
 
-    await page.click('#player-avatars button[data-id="null"]');
+    await page.click('#player-avatars button[data-id="zeroday"]');
     await page.click('#player-go');
     const applied = await page.evaluate(() => ({ character: Player.data.character, worldCharacter: World.character }));
-    ok('Null can be picked and applied once unlocked', applied.character === 'null' && applied.worldCharacter === 'null', applied);
+    ok('Zero Day can be picked and applied once unlocked', applied.character === 'zeroday' && applied.worldCharacter === 'zeroday', applied);
   });
 }
 
@@ -282,7 +282,7 @@ async function testAvatarPicker360() {
       };
     });
     ok('no sideways scroll at 360px', r.scrollW <= r.vw + 1, r);
-    ok('all 5 racer tiles fit on screen', r.allIn && r.n === 5, r);
+    ok('all 6 racer tiles fit on screen', r.allIn && r.n === 6, r);
     ok('racer names are visible (not clipped to zero width)', r.namesVisible);
   }, { width: 360, height: 740 });
 
@@ -304,7 +304,7 @@ async function testEngineUntouched() {
   console.log('Level 1 and the beat-level engine are untouched by the save/avatar work');
   await withPage(async (page) => {
     await page.click('#btn-play');
-    for (const id of ['binary', 'trim_mint', 'explorer', 'classic']) await page.click(`#onboard-grid button[data-id="${id}"]`);
+    for (const id of ['binary', 'normal', 'explorer', 'classic']) await page.click(`#onboard-grid button[data-id="${id}"]`);
     await page.waitForFunction(() => Game.mode === 'racing');
     const r = await page.evaluate(() => ({
       character: World.character, slots: [...document.querySelectorAll('#hud-slots .slot .place')].map((e) => e.textContent).join(','),
