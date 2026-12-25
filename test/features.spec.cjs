@@ -94,19 +94,19 @@ async function testOnboardingProgression() {
 
     // Full flow: Online Safety + Trailblazer + Checkpoint Sprint should change the
     // live config to match that mission (every gate is Kali, 40s round, gate/10s).
-    await completeOnboarding(page, ['safety', 'trim_rainbow', 'trailblazer', 'sprint']);
+    await completeOnboarding(page, ['safety', 'swirls', 'trailblazer', 'sprint']);
     const cfg = await page.evaluate(() => ({ ...Level1Rules.config }));
     ok('Online Safety subject sets allGatesKali', cfg.allGatesKali === true, cfg.allGatesKali);
     ok('Checkpoint Sprint sets a 40s round', cfg.roundSeconds === 40, cfg.roundSeconds);
     ok('Checkpoint Sprint sets a gate every 10s', cfg.gateEverySeconds === 10, cfg.gateEverySeconds);
     ok('Trailblazer lowers the helpful-bit chance', cfg.neededBitChance === 0.45, cfg.neededBitChance);
     ok('racing actually started', await page.evaluate(() => Game.mode === 'racing'));
-    ok('Rainbow Echo avatar got unlocked for free', await page.evaluate(() => Progress.data.unlocked.includes('trim_rainbow')));
+    ok('Swirls mode: Swirl Echo trim got unlocked for free', await page.evaluate(() => Progress.data.unlocked.includes('trim_rainbow')));
 
     // Reset config back to defaults between flows by reloading.
     await page.reload();
     await page.waitForFunction(() => typeof Game !== 'undefined' && Progress);
-    await completeOnboarding(page, ['binary', 'trim_mint', 'explorer', 'classic']);
+    await completeOnboarding(page, ['binary', 'normal', 'explorer', 'classic']);
     const cfg2 = await page.evaluate(() => ({ ...Level1Rules.config }));
     ok('Binary Numbers subject keeps allGatesKali off', cfg2.allGatesKali === false, cfg2.allGatesKali);
     ok('Classic mission keeps the 60s round', cfg2.roundSeconds === 60, cfg2.roundSeconds);
@@ -281,7 +281,7 @@ async function testPointsSurviveARound() {
   console.log('End-to-end: finishing a round grants Bolt Points once, not every frame');
   await withPage(async (page) => {
     await page.evaluate(() => { Progress.data.points = 0; Progress.data.grantedKeys = []; Progress.save(); });
-    await completeOnboarding(page, ['binary', 'trim_mint', 'explorer', 'classic']);
+    await completeOnboarding(page, ['binary', 'normal', 'explorer', 'classic']);
     const result = await page.evaluate(() => {
       // Fast-forward straight to the finish without waiting out a real 60s round.
       Game.state.timeLeft = 0.001;

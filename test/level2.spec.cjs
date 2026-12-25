@@ -42,7 +42,7 @@ async function testLevel1Untouched() {
   console.log('Level 1 still looks and plays like Level 1');
   await withPage(async (page) => {
     await page.click('#btn-play');
-    for (const id of ['binary', 'trim_mint', 'explorer', 'classic']) await page.click(`#onboard-grid button[data-id="${id}"]`);
+    for (const id of ['binary', 'normal', 'explorer', 'classic']) await page.click(`#onboard-grid button[data-id="${id}"]`);
     await page.waitForFunction(() => Game.mode === 'racing');
     const r = await page.evaluate(() => ({
       slots: [...document.querySelectorAll('#hud-slots .slot .place')].map((e) => e.textContent).join(','),
@@ -122,9 +122,9 @@ async function testLevel2EndToEnd() {
     await page.click('#btn-level-2');
     await page.waitForSelector('#screen-player:not([hidden])');
     const avatars = await page.$$eval('#player-avatars button', (bs) => bs.map((b) => b.dataset.id));
-    ok('player setup offers 5 racers', avatars.length === 5, avatars);
-    ok('racers are Echo, Kali, Bit, Pixel, Null', avatars.join(',') === 'echo,kali,bit,pixel,null', avatars);
-    ok('Null starts locked (no level finished yet)', await page.$eval('#player-avatars button[data-id="null"]', (b) => b.disabled));
+    ok('player setup offers 6 racers', avatars.length === 6, avatars);
+    ok('racers are Echo, Kali, Bit, Sprout, Alder, Zero Day', avatars.join(',') === 'echo,kali,bit,sprout,alder,zeroday', avatars);
+    ok('Zero Day starts locked (no level finished yet)', await page.$eval('#player-avatars button[data-id="zeroday"]', (b) => b.disabled));
     await page.fill('#player-name', '   Sam the Very Long Name  ');
     await page.click('#player-avatars button[data-id="kali"]');
     // Speed the content up for the test only; the order and rules stay the same.
