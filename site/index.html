@@ -84,8 +84,10 @@ header.top .wrap { display: flex; align-items: center; justify-content: space-be
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-weight: 800; letter-spacing: .02em; }
 .brand .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px var(--green); }
 nav.links { display: flex; gap: 20px; font-size: 15px; }
-nav.links a { color: var(--dim); text-decoration: none; }
-nav.links a:hover { color: var(--mint); }
+/* :not(.btn) so the header Play button keeps its own dark text on mint
+   (without it, this rule out-ranks .btn-play and the label turns grey, then mint on mint on hover) */
+nav.links a:not(.btn) { color: var(--dim); text-decoration: none; }
+nav.links a:not(.btn):hover { color: var(--mint); }
 @media (max-width: 720px) { nav.links .hide-sm { display: none; } }
 
 /* ---------- buttons ---------- */
