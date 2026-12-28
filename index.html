@@ -21,6 +21,7 @@
     3. LEVELS ......... the level registry. Levels 1-10 are built.
     4. SOUND .......... synth sound effects + a music loop. Off until the player turns it on.
     4e/4f. PLAYER ..... name + run count (local only) and the name + 6-racer setup screen.
+    4e-2. UNLOCKS ..... levels open one at a time, skip tokens, practice picks.
     4h. TEAM BUILD .... bonus: 2 players share one screen and build numbers together (own screen).
     4i. SECRET MESSAGE  bonus: decode a hidden word from 1s and 0s, letter by letter (own screen).
     4j/4k. MIRROR MAZE + SANDBOX  bonus: spot/build palindromes; free play with the 7 lights (own screens).
@@ -135,9 +136,12 @@ html, body {
 #hud.quiet .hud-main { visibility: hidden; }   /* a question is open: keep only time, lives and score */
 
 /* ---------- overlays + cards (title, question, pause, end) ---------- */
+/* The overlay starts BELOW the sound button (top: 58px), so a card that scrolls can never
+   slide underneath it. Phones held sideways (the landscape rule further down) start at 0,
+   because there the card sits in the middle and the button sits beside it. */
 .overlay {
-  position: absolute; inset: 0; display: flex; overflow-y: auto; -webkit-overflow-scrolling: touch;
-  padding: calc(60px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));
+  position: absolute; inset: 0; top: calc(58px + env(safe-area-inset-top)); display: flex; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
+  padding: 4px 14px calc(18px + env(safe-area-inset-bottom));
 }
 .card {
   margin: auto; width: 100%; max-width: 520px;   /* margin:auto centres it, and still lets a tall card scroll */
@@ -242,12 +246,27 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
 .avatar-pick.locked img { filter: grayscale(1) brightness(0.45); }
 .avatar-pick .lock-note { font-size: 11px; font-weight: 700; color: var(--dim); }
 
-/* ---------- speed control ---------- */
-.speed-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
-.speed-row label { font-size: 14px; font-weight: 700; flex: none; }
-.speed-row input[type="range"] { flex: 1 1 auto; accent-color: var(--mint); height: 28px; }
-.speed-row b { font: 800 16px var(--mono); flex: none; width: 48px; text-align: right; }
-.speed-row .btn { flex: none; min-height: 40px; padding: 6px 10px; font-size: 13px; }
+/* ---------- speed control: 4 named speeds (Beginner / Cruiser / Racer / Turbo) ----------
+   A radio group of real buttons. 4 across on most phones, 2 x 2 on very narrow ones,
+   so nothing ever runs off the edge. The bars are a picture of the speed; the name
+   and the "0.55x" under it say the same thing in words. */
+.speed-pick { margin: 12px 0; }
+.speed-lbl { display: block; font-size: 14px; font-weight: 800; margin-bottom: 6px; }
+.speed-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 359px) { .speed-opts { grid-template-columns: 1fr 1fr; } }
+.speed-opt {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-height: 64px; min-width: 0; padding: 6px 4px; font-size: 14px; line-height: 1.15;
+  border-width: 1.5px; border-color: rgba(52, 240, 164, 0.45); border-radius: 12px;
+}
+.speed-opt small { font: 700 11px var(--mono); color: var(--dim); }
+.speed-opt[aria-checked="true"] { background: var(--mint); border-color: var(--mint); color: #04140c; }
+.speed-opt[aria-checked="true"] small { color: #04140c; }
+.spd-bars { display: flex; align-items: flex-end; gap: 2px; height: 12px; }
+.spd-bars i { width: 4px; border-radius: 1px; background: currentColor; opacity: 0.25; }
+.spd-bars i:nth-child(1) { height: 4px; } .spd-bars i:nth-child(2) { height: 7px; }
+.spd-bars i:nth-child(3) { height: 10px; } .spd-bars i:nth-child(4) { height: 12px; }
+.spd-bars i.on { opacity: 1; }
 
 /* ---------- progress / rewards ---------- */
 .guest-note { font-size: 12px; color: var(--dim); background: #050807; border-left: 4px solid var(--sky); border-radius: 8px; padding: 6px 10px; margin: 0 0 10px; }
@@ -282,7 +301,7 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
   .make b#hud-target { font-size: 34px; }
   .slot .bit { width: 40px; height: 40px; font-size: 24px; }
   #coach { font-size: 15px; padding: 5px 10px; }
-  .overlay { padding-top: 12px; }
+  .overlay { top: 0; padding-top: 12px; }
   .end-spacer { flex-basis: 34vh; }
 }
 /* ---------- level plug-in pieces (Level 2+) ----------
@@ -370,6 +389,21 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
 .pass-input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .lv-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
 .lv-tile small { color: var(--dim); font-weight: 700; }
+/* Locked levels: greyed, dashed, with a padlock. Still focusable (aria-disabled, not disabled),
+   so a tap or a screen reader can say WHY it is locked instead of doing nothing. */
+.lv-tile[aria-disabled="true"] { border-style: dashed; border-color: #4c5c55; color: var(--dim); background: #0b0f0d; cursor: not-allowed; }
+.lv-tile .lock { display: inline-block; width: 10px; height: 8px; margin-right: 6px; border-radius: 2px; background: currentColor; position: relative; vertical-align: 0; }
+.lv-tile .lock::before { content: ""; position: absolute; left: 1.5px; top: -6px; width: 7px; height: 7px; border: 2px solid currentColor; border-bottom: 0; border-radius: 5px 5px 0 0; box-sizing: border-box; }
+.lv-tile.next { box-shadow: 0 0 0 2px var(--mint), 0 0 14px rgba(52, 240, 164, 0.35); }
+.lv-tile.next small { color: var(--mint); }
+#levels-msg { min-height: 1.4em; margin: 0 0 8px; font-weight: 700; color: var(--amber); }
+#levels-msg:empty { display: none; }
+.token-box { margin: 4px 0 12px; padding: 10px 12px; background: #050807; border: 1.5px solid rgba(255, 194, 71, 0.55); border-radius: 14px; }
+.token-box p { margin: 0 0 8px; font-size: 15px; }
+.token-box .btn { width: 100%; min-height: 48px; font-size: 16px; border-color: var(--amber); }
+.token-count { font: 900 16px var(--mono); color: var(--amber); }
+#practice-shuffle { width: 100%; margin: 0 0 10px; }
+#btn-next-level { margin-top: 12px; }
 .bonus-menu { margin-top: 10px; }
 .bonus-menu summary { list-style: none; cursor: pointer; text-align: center; }
 .bonus-menu summary::-webkit-details-marker { display: none; }
@@ -431,15 +465,17 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
       <p class="example"><span>Example</span>5 = 4 + 0 + 1, so catch <b class="nowrap"><code>1</code> <code>0</code> <code>1</code></b></p>
       <p class="note">Tap a lane or press the &larr; &rarr; keys to move Echo. Mistakes are OK: the race never ends early and every gate opens.</p>
       <p class="guest-note">Guest progress: <b id="title-points"><span id="points-total">0</span> points</b>, saved on this device only. <span id="title-sync-note"></span></p>
-      <div class="speed-row">
-        <label for="speed-title">Race speed</label>
-        <input type="range" id="speed-title" min="0.5" max="1.5" step="0.05">
-        <b id="speed-title-val">0.75x</b>
-        <button id="speed-title-reset" class="btn ghost" type="button">Reset</button>
+      <div class="speed-pick">
+        <span class="speed-lbl" id="speed-title-lbl">Race speed</span>
+        <div class="speed-opts" id="speed-title" role="radiogroup" aria-labelledby="speed-title-lbl"></div>
       </div>
+      <!-- "Continue" shows once Level 2 or later is open: it starts the next level to play. -->
+      <button id="btn-continue" class="btn primary big" type="button" hidden>Continue</button>
       <button id="btn-play" class="btn primary big" type="button">Play</button>
       <button id="btn-levels" class="btn big" type="button" style="margin-top:10px">Pick a level</button>
-      <div id="title-levels"></div>
+      <!-- Each level's own start button lives here, hidden. Level select, Continue and the
+           end screen's "Next level" press them, so every level still starts the way it always did. -->
+      <div id="title-levels" hidden></div>
       <details id="bonus-menu" class="bonus-menu">
         <summary class="btn big">Bonus games (5)</summary>
         <button id="btn-team" class="btn big" type="button" style="margin-top:10px">Bonus: Team Build (2 players, 1 screen)</button>
@@ -689,14 +725,24 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
     </div>
   </section>
 
-  <!-- Level select: a grid of every level. Each tile just presses that level's own title button,
-       so the levels start exactly as they always did. Every level is always open. -->
+  <!-- Level select: a grid of every level. Each tile just presses that level's own (hidden) title
+       button, so the levels start exactly as they always did. Finishing a level opens the next one;
+       a skip token (earned from Level 2) can open the next one without finishing. See 4e-2 UNLOCKS. -->
   <section id="screen-levels" class="overlay" hidden aria-labelledby="levels-h">
     <div class="card sm-card">
       <p class="kicker">Levels</p>
       <h2 id="levels-h">Pick a level</h2>
-      <p class="lead">Every level is open. A tick means you have finished it before.</p>
+      <p class="lead">Finish a level to open the next one. A tick means you have finished it.</p>
+      <p id="levels-msg" role="status" aria-live="polite"></p>
       <div id="levels-grid" class="sm-menu" role="group" aria-label="Levels"></div>
+      <div id="token-box" class="token-box" hidden>
+        <p id="token-text"></p>
+        <button id="btn-skip" class="btn" type="button" hidden></button>
+      </div>
+      <h3>Practice picks</h3>
+      <p class="note">Two surprise picks for extra play. They never lock or unlock anything.</p>
+      <div id="practice-grid" class="sm-menu" role="group" aria-label="Practice picks"></div>
+      <button id="practice-shuffle" class="btn ghost" type="button">Shuffle the picks</button>
       <button id="levels-back" class="btn ghost" type="button">Back to menu</button>
     </div>
   </section>
@@ -705,11 +751,9 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
     <div class="card" role="dialog" aria-modal="true" aria-labelledby="pause-h">
       <h2 id="pause-h">Paused</h2>
       <p>The clock is stopped. Take your time.</p>
-      <div class="speed-row">
-        <label for="speed-pause">Race speed</label>
-        <input type="range" id="speed-pause" min="0.5" max="1.5" step="0.05">
-        <b id="speed-pause-val">0.75x</b>
-        <button id="speed-pause-reset" class="btn ghost" type="button">Reset</button>
+      <div class="speed-pick">
+        <span class="speed-lbl" id="speed-pause-lbl">Race speed</span>
+        <div class="speed-opts" id="speed-pause" role="radiogroup" aria-labelledby="speed-pause-lbl"></div>
       </div>
       <button id="btn-resume" class="btn primary big" type="button">Keep racing</button>
     </div>
@@ -746,6 +790,11 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
       <pre id="py-out" aria-live="polite" aria-label="What Python printed"></pre>
       <p id="py-check" role="status"></p>
       <p id="py-explain" class="says" hidden></p>
+      <!-- Shown when this run opened the next level (or earned a skip token). -->
+      <div id="end-next" hidden>
+        <p id="end-next-msg" class="feedback" role="status"></p>
+        <button id="btn-next-level" class="btn primary big" type="button">Next level</button>
+      </div>
       <button id="btn-again" class="btn primary big" type="button">Play again</button>
     </div>
   </section>
@@ -2366,7 +2415,13 @@ const Player = {
       // Null used to unlock after Levels 1-5, now after 1-10. A save made under the old rule
       // (no nullRule yet) that already finished 1-5 keeps him, so nobody loses a racer they earned.
       nullRule: 10, nullUnlocked: d.nullUnlocked === true,
+      // Level unlocking (4e-2 UNLOCKS): levels skipped with a token, and the levels whose
+      // first finish already paid out a token. Only real level ids survive a load.
+      skipped: Array.isArray(d.skipped) ? [...new Set(d.skipped.filter((id) => Number.isInteger(id) && id >= 2 && id <= 10))] : [],
+      tokensEarned: Array.isArray(d.tokensEarned) ? [...new Set(d.tokensEarned.filter((id) => [2, 5].includes(id)))] : [],
     };
+    // A token is only ever earned by finishing its level, so a save that says otherwise is fixed up.
+    this.data.tokensEarned = this.data.tokensEarned.filter((id) => this.data.runs[id] > 0);
     if (d.nullRule === undefined && [1, 2, 3, 4, 5].every((id) => this.data.runs[id] > 0)) this.data.nullUnlocked = true;
     return this.data;
   },
@@ -2388,6 +2443,59 @@ const Player = {
   allLevelsComplete() { return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every((id) => this.runs(id) > 0); },
   // Null is open if earned now, earned earlier, or grandfathered from the old Levels 1-5 rule.
   nullOpen() { return this.data.nullUnlocked === true || this.allLevelsComplete(); },
+};
+
+/* ===================== 4e-2. UNLOCKS (level progression + skip tokens) =====================
+   Level 1 is always open. Every other level opens once the level before it is "done":
+   finished at least once, or skipped with a token. A level you have already finished
+   stays open forever, so saves made before this rule existed lose nothing.
+   Skip tokens: finishing Level 2 for the first time earns one, finishing Level 5 earns
+   a second (2 at most, ever). A token can skip Level 3 or later - never Levels 1-2,
+   which teach the basics. A skipped level stays playable; nothing else changes.
+   Practice picks (shown on the level select screen) never lock or unlock anything.   */
+const Unlocks = {
+  TOKEN_AT: [2, 5],   // first finish of these levels earns a skip token
+  SKIP_FROM: 3,       // the lowest level a token can skip
+  BONUS: [            // bonus games that can come up as a practice pick (each has its own title button)
+    { btn: 'btn-team', name: 'Team Build', sub: 'Bonus, 2 players' },
+    { btn: 'btn-secret', name: 'Secret Message', sub: 'Bonus' },
+    { btn: 'btn-mirror', name: 'Mirror Maze', sub: 'Bonus' },
+    { btn: 'btn-sandbox', name: 'Sandbox', sub: 'Bonus, free play' },
+    { btn: 'btn-pass', name: 'Pass-the-Code', sub: 'Bonus' },
+  ],
+  ids() { return LEVELS.filter((l) => l.built).map((l) => l.id); },
+  finished(id) { return Player.runs(id) > 0; },
+  skipped(id) { return Player.data.skipped.includes(id); },
+  done(id) { return this.finished(id) || this.skipped(id); },
+  isOpen(id) { return id === 1 || this.finished(id) || this.done(id - 1); },
+  // The level to play next: the first open level that is not done yet (null once all are done).
+  next() { return this.ids().find((id) => this.isOpen(id) && !this.done(id)) || null; },
+  tokens() { return Math.max(0, Player.data.tokensEarned.length - Player.data.skipped.length); },
+  canSkip(id) { return id >= this.SKIP_FROM && this.isOpen(id) && !this.done(id) && this.tokens() > 0 && this.ids().includes(id + 1); },
+  skip(id) {
+    if (!this.canSkip(id)) return false;
+    Player.data.skipped.push(id); Player.save();
+    return true;
+  },
+  // Called once a run of `id` has been recorded. `wasOpen` is whether the next level was
+  // already open before this run. Returns what changed, for the end screen to say.
+  afterFinish(id, wasOpen) {
+    let token = false;
+    if (this.TOKEN_AT.includes(id) && !Player.data.tokensEarned.includes(id)) {
+      Player.data.tokensEarned.push(id); Player.save(); token = true;
+    }
+    const nextId = id + 1, exists = this.ids().includes(nextId);
+    return { opened: exists && !wasOpen && this.isOpen(nextId) ? nextId : null, token };
+  },
+  // Two different practice picks, drawn at random from the open levels and the bonus games.
+  practicePicks(rnd = Math.random) {
+    const pool = [
+      ...this.ids().filter((id) => this.isOpen(id)).map((id) => ({ level: id })),
+      ...this.BONUS.map((b) => ({ bonus: b })),
+    ];
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    return pool.slice(0, 2);
+  },
 };
 
 /* ===================== 4f. PLAYER SETUP (name + 6-racer picker) =====================
@@ -4102,6 +4210,7 @@ const UI = {
     for (const level of LEVELS) {
       const li = document.createElement('li');
       li.textContent = `Level ${level.id}: ${level.concept}` + (level.built ? '' : ' (coming later)');
+      li.dataset.level = String(level.id);
       if (!level.built) li.className = 'off';
       $('levels').append(li);
     }
@@ -4202,7 +4311,7 @@ const UI = {
     first.focus();
   },
 
-  show(id) { $(id).hidden = false; },
+  show(id) { $(id).hidden = false; if (id === 'screen-title') this.refreshTitle(); },
   hide(id) { $(id).hidden = true; },
   set(id, value) { if (this.shown[id] !== value) { this.shown[id] = value; $(id).textContent = value; } },
 
@@ -4332,6 +4441,22 @@ const UI = {
     $('end-h').setAttribute('tabindex', '-1'); $('end-h').focus();
   },
 
+  // End screen: "Level 3 is open!" + a Next level button, and a line when a skip token was earned.
+  showNextLevel({ opened, token }) {
+    const box = $('end-next'), btn = $('btn-next-level'), next = Unlocks.next();
+    const target = opened || next;
+    const level = target && LEVELS.find((l) => l.id === target);
+    const lines = [];
+    if (opened) lines.push(`Level ${opened} is open!`);
+    if (token) lines.push(`You earned a skip token. If a level ever feels stuck, use it on the level screen to open the next one.`);
+    $('end-next-msg').textContent = lines.join(' ');
+    $('end-next-msg').hidden = !lines.length;
+    btn.hidden = !level || target === Game.level.id;
+    if (!btn.hidden) { btn.textContent = `Next: Level ${level.id}, ${level.name}`; btn.dataset.level = String(level.id); }
+    box.hidden = btn.hidden && !lines.length;
+    $('btn-again').classList.toggle('primary', btn.hidden);   // one big mint button at a time
+  },
+
   appendRewardChip(container, id, { active }) {
     const r = REWARDS[id]; if (!r) return;
     const chip = document.createElement('span'); chip.className = 'item-chip' + (active ? ' active' : '');
@@ -4346,10 +4471,58 @@ const UI = {
 
   updatePointsLabel() { $('points-total').textContent = Progress.data.points; },
 
+  // The 4 speed buttons, built once into each radio group (title + pause) from SPEED_OPTIONS.
+  buildSpeedControls(onPick) {
+    for (const groupId of ['speed-title', 'speed-pause']) {
+      const group = $(groupId); group.replaceChildren();
+      SPEED_OPTIONS.forEach((o, i) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn speed-opt'; b.dataset.speed = String(o.value);
+        b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', 'false');
+        b.setAttribute('aria-label', `${o.label}, ${o.hint}`);
+        const bars = document.createElement('span'); bars.className = 'spd-bars'; bars.setAttribute('aria-hidden', 'true');
+        for (let n = 0; n < 4; n++) { const bar = document.createElement('i'); if (n <= i) bar.className = 'on'; bars.append(bar); }
+        const name = document.createElement('span'); name.textContent = o.label;
+        const x = document.createElement('small'); x.setAttribute('aria-hidden', 'true'); x.textContent = o.value + 'x';
+        b.append(bars, name, x);
+        b.addEventListener('click', () => onPick(o.value));
+        group.append(b);
+      });
+      // Arrow keys move between the four, like any radio group.
+      group.addEventListener('keydown', (e) => {
+        const dir = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!dir) return;
+        e.preventDefault(); e.stopPropagation();
+        const btns = [...group.children], at = btns.findIndex((b) => b.getAttribute('aria-checked') === 'true');
+        const to = btns[(Math.max(0, at) + dir + btns.length) % btns.length];
+        to.click(); to.focus();
+      });
+    }
+  },
   syncSpeedControls(v) {
-    for (const [range, label] of [['speed-title', 'speed-title-val'], ['speed-pause', 'speed-pause-val']]) {
-      if (parseFloat($(range).value) !== v) $(range).value = v;
-      $(label).textContent = v.toFixed(2) + 'x';
+    const pick = nearestSpeedOption(v);
+    for (const groupId of ['speed-title', 'speed-pause']) {
+      for (const b of $(groupId).children) {
+        const on = parseFloat(b.dataset.speed) === pick.value;
+        b.setAttribute('aria-checked', String(on));
+        b.tabIndex = on ? 0 : -1;          // one tab stop per group; arrows move inside it
+      }
+    }
+  },
+
+  // Title screen bits that depend on progress: the Continue button and the level chips.
+  refreshTitle() {
+    if (typeof Unlocks === 'undefined' || !Player.data) return;
+    const next = Unlocks.next(), level = next && LEVELS.find((l) => l.id === next);
+    const cont = $('btn-continue');
+    cont.hidden = !(level && next > 1);
+    if (!cont.hidden) cont.textContent = `Continue: Level ${level.id}, ${level.name}`;
+    $('btn-play').classList.toggle('primary', cont.hidden);   // only one big mint button at a time
+    $('btn-play').textContent = cont.hidden ? 'Play' : 'Play Level 1';
+    for (const li of $('levels').children) {
+      const id = Number(li.dataset.level), open = Unlocks.isOpen(id);
+      li.classList.toggle('off', !open);
+      li.textContent = `Level ${id}: ${LEVELS.find((l) => l.id === id).concept}` + (Unlocks.finished(id) ? ' \u2713' : open ? '' : ' (locked)');
     }
   },
 
@@ -4426,13 +4599,22 @@ const UI = {
 // so picks from an earlier round can never leak into a later one.
 const BASE_L1_CONFIG = { ...Level1Rules.config };
 const SPEED_KEY = 'ee_speed_v1', DEFAULT_SPEED = 0.75;
-const loadSpeed = () => { const v = parseFloat(localStorage.getItem(SPEED_KEY)); return Number.isFinite(v) ? clamp(v, 0.5, 1.5) : DEFAULT_SPEED; };
+// The four race speeds a player can pick. Cruiser is the default (the old 0.75x).
+// A speed saved by the old slider snaps to the nearest of these the next time the game loads.
+const SPEED_OPTIONS = [
+  { id: 'beginner', label: 'Beginner', value: 0.55, hint: 'slow and easy' },
+  { id: 'cruiser', label: 'Cruiser', value: 0.75, hint: 'comfy, the default' },
+  { id: 'racer', label: 'Racer', value: 1, hint: 'full speed' },
+  { id: 'turbo', label: 'Turbo', value: 1.3, hint: 'fastest' },
+];
+const nearestSpeedOption = (v) => SPEED_OPTIONS.reduce((a, b) => (Math.abs(b.value - v) < Math.abs(a.value - v) ? b : a));
+const loadSpeed = () => { const v = parseFloat(localStorage.getItem(SPEED_KEY)); return Number.isFinite(v) ? nearestSpeedOption(clamp(v, 0.5, 1.5)).value : DEFAULT_SPEED; };
 const saveSpeed = (v) => { try { localStorage.setItem(SPEED_KEY, String(v)); } catch {} };
 
 const Game = {
   mode: 'title',    // 'title' | 'racing' | 'question' | 'paused' | 'ended'
   level: null, state: null, lastTime: 0,
-  speed: DEFAULT_SPEED,     // 0.5 - 1.5, persisted. Multiplies dt, so it is frame-rate independent by construction.
+  speed: DEFAULT_SPEED,     // one of SPEED_OPTIONS (0.55 - 1.3), persisted. Multiplies dt, so it is frame-rate independent by construction.
   sessionId: null,
   slow: false,              // the HUD Slow button (only levels that ask for it show it)
   SLOW_FACTOR: 0.6,
@@ -4488,11 +4670,14 @@ const Game = {
     // localStorage the moment it happens (see 4c PROGRESS, 4e PLAYER) - that is the
     // autosave. A save worth resuming shows this "welcome back" screen once, up front.
     if (this.hasSave()) this.showLoadScreen();
-    this.wireSpeedControl('speed-title', 'speed-title-val');
-    this.wireSpeedControl('speed-pause', 'speed-pause-val');
-    $('speed-title-reset').addEventListener('click', () => this.setSpeed(DEFAULT_SPEED));
-    $('speed-pause-reset').addEventListener('click', () => this.setSpeed(DEFAULT_SPEED));
+    UI.buildSpeedControls((v) => this.setSpeed(v));
     UI.syncSpeedControls(this.speed);
+    // Progression: Continue, the end screen's Next level, skip tokens and practice picks (4e-2 UNLOCKS).
+    $('btn-continue').addEventListener('click', () => { const next = Unlocks.next(); if (next) this.openLevel(next); });
+    $('btn-next-level').addEventListener('click', () => { const id = Number($('btn-next-level').dataset.level); if (id) { UI.hide('screen-end'); this.openLevel(id); } });
+    $('btn-skip').addEventListener('click', () => this.skipLevel());
+    $('practice-shuffle').addEventListener('click', () => this.renderPractice());
+    UI.refreshTitle();
     UI.updatePointsLabel();
     // Leaving the tab pauses the race, so the clock never runs while nobody is looking.
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'racing') this.pause(); });
@@ -4510,23 +4695,87 @@ const Game = {
      run and name/racer change calls .save() the moment it changes); what is new here
      is a manual Save button for a kid to press on purpose, and a one-time "welcome
      back" screen so returning players can see their save before anything overwrites it. */
+  // Starts any level the way its own button does. Locked levels do not start.
+  openLevel(id) {
+    if (!Unlocks.isOpen(id)) return false;
+    UI.hide('screen-levels');
+    UI.show('screen-title');   // the level's own button expects the title to be the screen it leaves
+    $(id === 1 ? 'btn-play' : `btn-level-${id}`).click();
+    return true;
+  },
   openLevelSelect() {
     const grid = $('levels-grid'); grid.replaceChildren();
+    $('levels-msg').textContent = '';
+    const next = Unlocks.next();
     for (const level of LEVELS) {
       if (!level.built) continue;
-      const done = Player.runs(level.id) > 0, b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn lv-tile'; b.dataset.level = String(level.id);
-      b.setAttribute('aria-label', `Level ${level.id}, ${level.name}${done ? ', finished before' : ''}`);
-      b.append(document.createTextNode(`${level.id}. ${level.name}${done ? ' \u2713' : ''}`));
-      const sm = document.createElement('small'); sm.textContent = done ? 'Finished' : 'New'; b.append(sm);
+      const id = level.id, done = Unlocks.finished(id), skipped = !done && Unlocks.skipped(id), open = Unlocks.isOpen(id);
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn lv-tile' + (id === next ? ' next' : ''); b.dataset.level = String(id);
+      const state = done ? 'Finished' : skipped ? 'Skipped' : !open ? `Locked: finish Level ${id - 1}` : id === next ? 'Play next' : 'Open';
+      b.setAttribute('aria-label', `Level ${id}, ${level.name}, ${done ? 'finished before' : state.toLowerCase()}`);
+      if (!open) {
+        b.setAttribute('aria-disabled', 'true');
+        const lock = document.createElement('span'); lock.className = 'lock'; lock.setAttribute('aria-hidden', 'true'); b.append(lock);
+      }
+      b.append(document.createTextNode(`${id}. ${level.name}${done ? ' \u2713' : ''}`));
+      const sm = document.createElement('small'); sm.textContent = state; b.append(sm);
       b.addEventListener('click', () => {
-        UI.hide('screen-levels');
-        UI.show('screen-title');   // the level's own button expects the title to be the screen it leaves
-        $(level.id === 1 ? 'btn-play' : `btn-level-${level.id}`).click();
+        if (!Unlocks.isOpen(id)) { $('levels-msg').textContent = `Level ${id} opens when you finish Level ${id - 1}.`; return; }
+        this.openLevel(id);
       });
       grid.append(b);
     }
+    this.renderTokens();
+    this.renderPractice();
     UI.hide('screen-title'); UI.show('screen-levels'); $('screen-levels').scrollTop = 0;
+  },
+  // The skip-token box: how many tokens, and (if one can be used) a two-tap Skip button.
+  renderTokens() {
+    const box = $('token-box'), btn = $('btn-skip'), next = Unlocks.next(), have = Unlocks.tokens();
+    const earnedAny = Player.data.tokensEarned.length > 0;
+    box.hidden = !next || next < 2;
+    btn.hidden = true; btn.dataset.armed = '';
+    if (box.hidden) return;
+    const count = `<span class="token-count">${have}</span> skip token${have === 1 ? '' : 's'}`;
+    if (!earnedAny) { $('token-text').innerHTML = 'Finish Level 2 to earn a <b>skip token</b>. A token opens the next level if you get stuck.'; return; }
+    if (Unlocks.canSkip(next)) {
+      $('token-text').innerHTML = `You have ${count}. Stuck on Level ${next}? A token opens Level ${next + 1}, and you can still come back to Level ${next} any time.`;
+      btn.hidden = false; btn.textContent = `Use a token to skip Level ${next}`;
+    } else if (have > 0) {
+      $('token-text').innerHTML = `You have ${count}, ready for when you need one (Level 3 and up).`;
+    } else {
+      $('token-text').innerHTML = `You have ${count}.` + (Player.data.tokensEarned.includes(5) ? '' : ' Finish Level 5 to earn another.');
+    }
+  },
+  // Two taps, so a stray tap never spends a token: the first tap asks, the second skips.
+  skipLevel() {
+    const btn = $('btn-skip'), next = Unlocks.next();
+    if (!next || !Unlocks.canSkip(next)) return;
+    if (btn.dataset.armed !== String(next)) {
+      btn.dataset.armed = String(next); btn.textContent = `Tap again to skip Level ${next}`;
+      return;
+    }
+    Unlocks.skip(next);
+    Sound.play('reward');
+    this.openLevelSelect();
+    $('levels-msg').textContent = `Level ${next} skipped. Level ${next + 1} is open!`;
+  },
+  renderPractice() {
+    const grid = $('practice-grid'); grid.replaceChildren();
+    for (const pick of Unlocks.practicePicks()) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn lv-tile';
+      const level = pick.level && LEVELS.find((l) => l.id === pick.level);
+      const name = level ? `Level ${level.id}: ${level.name}` : pick.bonus.name;
+      b.append(document.createTextNode(name));
+      const sm = document.createElement('small'); sm.textContent = level ? 'Practice' : pick.bonus.sub; b.append(sm);
+      b.setAttribute('aria-label', `Practice pick: ${name}`);
+      b.addEventListener('click', () => {
+        if (level) { this.openLevel(level.id); return; }
+        UI.hide('screen-levels'); UI.show('screen-title'); $(pick.bonus.btn).click();
+      });
+      grid.append(b);
+    }
   },
   hasSave() { return !!Player.data.name || Object.keys(Player.data.runs).length > 0 || Progress.data.points > 0; },
   showLoadScreen() {
@@ -4552,9 +4801,6 @@ const Game = {
     UI.hide('screen-load'); UI.show('screen-title');
   },
 
-  wireSpeedControl(rangeId, labelId) {
-    $(rangeId).addEventListener('input', (e) => this.setSpeed(parseFloat(e.target.value)));
-  },
   setSpeed(v) {
     this.speed = clamp(Math.round(v * 100) / 100, 0.5, 1.5);
     saveSpeed(this.speed);
@@ -4703,8 +4949,12 @@ const Game = {
         Progress.grant(`finish:${this.sessionId}`, rules.config.boltPointsForFinishing);
         const justUnlocked = Progress.checkMilestones();
         UI.updatePointsLabel();
+        const id = this.level.id, wasOpen = Unlocks.isOpen(id + 1);
         UI.showEnd(s, this.level, justUnlocked);
         if (hooks && hooks.afterEnd) hooks.afterEnd(s, this.hookContext());
+        // Level 1 has no afterEnd hook, so its finished run is recorded here (Levels 2+ record their own).
+        if (!(hooks && hooks.afterEnd)) Player.finishRun(id, Math.max(1, Math.round(s.elapsed || 0)), false);
+        UI.showNextLevel(Unlocks.afterFinish(id, wasOpen));
         break;
       }
     }

@@ -30,14 +30,20 @@ async function openPage(browser, w = 360, h = 740, runs = null) {
     ok('one tile for each of the 10 levels', tiles.length === 10 && tiles.map((t) => t.id).join() === '1,2,3,4,5,6,7,8,9,10', tiles.map((t) => t.id));
     ok('finished levels show a tick, new ones do not', /✓/.test(tiles[0].t) && /✓/.test(tiles[2].t) && !/✓/.test(tiles[1].t), tiles.map((t) => t.t));
     ok('tiles are at least 44px tall', tiles.every((t) => t.h >= 44), tiles.map((t) => t.h));
+    // Saved runs {1, 3}: Level 2 is open (1 is done), 3 was finished, 4 is open (3 is done), 5-10 are locked.
+    const locked = await page.$$eval('#levels-grid button', (b) => b.filter((x) => x.getAttribute('aria-disabled') === 'true').map((x) => x.dataset.level));
+    ok('Levels 5-10 are locked, 1-4 open', locked.join() === '5,6,7,8,9,10', locked);
     const m = await page.evaluate(() => ({ vw: innerWidth, sw: document.documentElement.scrollWidth }));
     ok('no sideways scroll at 360px', m.sw <= m.vw, m);
+    await page.click('#levels-grid button[data-level="8"]');
+    ok('tapping a locked level says why and stays put', await page.isVisible('#screen-levels') && /finish Level 7/.test(await page.textContent('#levels-msg')));
+    ok('two practice picks', (await page.$$('#practice-grid button')).length === 2);
     await page.click('#levels-back');
     ok('Back returns to the title', await page.isVisible('#btn-play') && !(await page.isVisible('#screen-levels')));
-    await page.click('#btn-levels'); await page.click('#levels-grid button[data-level="8"]');
+    ok('Continue offers Level 2 (the first open level not done)', /Level 2/.test(await page.textContent('#btn-continue')) && await page.isVisible('#btn-continue'));
+    await page.click('#btn-levels'); await page.click('#levels-grid button[data-level="4"]');
     await page.waitForSelector('#screen-levels', { state: 'hidden' });
-    await page.waitForFunction(() => Game.level && Game.level.id === 8 || !document.getElementById('screen-player').hidden || !document.getElementById('screen-title').hidden === false, null, { timeout: 5000 }).catch(() => {});
-    ok('tapping Level 8 leaves the select screen and starts Level 8 (title hidden)', !(await page.isVisible('#screen-levels')) && !(await page.isVisible('#btn-levels')));
+    ok('tapping open Level 4 leaves the select screen and starts Level 4 (title hidden)', !(await page.isVisible('#screen-levels')) && !(await page.isVisible('#btn-levels')));
     ok('no page errors', errors.length === 0, errors);
     await ctx.close();
     const small = await openPage(browser, 320, 568);

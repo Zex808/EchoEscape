@@ -10,7 +10,14 @@ Open `index.html` in a browser. That is the whole install. It is one file with n
 - **Answer gates:** tap a choice, or press 1 / 2 / 3.
 - **Pause:** the pause button, P or Esc.
 - **Sound:** off until you press the speaker button.
-- **Race speed:** a slider on the title screen and the pause screen, 0.5x–1.5x. It is saved on this device and slows the whole simulation down (not just the drawing), so it stays smooth at any frame rate.
+- **Race speed:** four named speeds on the title screen and the pause screen: **Beginner** (0.55x), **Cruiser** (0.75x, the default), **Racer** (1x) and **Turbo** (1.3x). It is saved on this device and slows the whole simulation down (not just the drawing), so it stays smooth at any frame rate. A speed saved by the old slider snaps to the nearest of the four.
+
+## Levels open one at a time
+
+Level 1 is open from the start. Finishing a level opens the next one (the end screen shows a **Next level** button), and the title screen's **Continue** button starts the first open level you have not finished. A level you have finished stays open for good, so older saves lose nothing. See `4e-2. UNLOCKS`.
+
+- **Skip tokens:** finishing Level 2 for the first time earns one, finishing Level 5 earns a second (two at most). On the level screen a token skips the level you are on (Level 3 or later) and opens the next one. It takes two taps, so a stray tap never spends one. A skipped level stays playable.
+- **Practice picks:** the level screen shows two random picks from your open levels and the bonus games, with a Shuffle button. They never lock or unlock anything.
 
 The Python panel on the end screen needs an internet connection the first time, to fetch the Python runtime (Pyodide, pinned to 0.29.5, standard library only). Everything else works offline, including onboarding, points and rewards.
 

@@ -19,7 +19,7 @@ const ok = (name, cond, detail) => {
   await page.goto(FILE_URL);
   await page.waitForFunction(() => typeof Game !== 'undefined' && Player.data);
 
-  await page.click('#btn-level-2');
+  await page.$eval('#btn-level-2', (b) => b.click());   // hidden starter button (see 4e-2 UNLOCKS)
   ok('Normal is picked by default', await page.getAttribute('#player-modes [data-mode="normal"]', 'aria-pressed') === 'true');
   await page.click('#player-modes [data-mode="swirls"]');
   ok('Swirls is saved', await page.evaluate(() => JSON.parse(localStorage.getItem('ee_progress_v1')).mode === 'swirls'));
