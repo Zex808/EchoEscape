@@ -152,8 +152,7 @@ async function testStartScreen() {
     const btn = await page.$('#btn-level-8');
     ok('Play button for Level 8 exists', !!btn);
     if (btn) {
-      const box = await btn.boundingBox();
-      ok('Level 8 button fits 360px', box && box.x >= 0 && box.x + box.width <= 360, box);
+      ok('Level 8 starter button stays hidden on the title (Continue and Pick a level start it)', !(await btn.isVisible()));
     }
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/title-level8-360.png` });
     await ctx.close();

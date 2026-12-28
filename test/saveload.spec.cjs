@@ -155,7 +155,7 @@ async function testAutosaveNeedsNoButton() {
 async function testFiveRacersNullLocked() {
   console.log('Player setup offers 6 racers; Zero Day is locked until every level is finished once');
   await withPage(async (page) => {
-    await page.click('#btn-level-2');
+    await page.$eval('#btn-level-2', (b) => b.click());   // hidden starter button (see 4e-2 UNLOCKS)
     await page.waitForSelector('#screen-player:not([hidden])');
     const r = await page.evaluate(() => {
       const btns = [...document.querySelectorAll('#player-avatars button')];
@@ -194,7 +194,7 @@ async function testNullStaysLockedAfterFive() {
         progress: { points: 500, unlocked: ['trim_mint'], grantedKeys: [], activePowerups: {}, avatar: 'trim_mint' },
       });
       await page.click('#load-continue');
-      await page.click('#btn-level-2');
+      await page.$eval('#btn-level-2', (b) => b.click());   // hidden starter button (see 4e-2 UNLOCKS)
       await page.waitForSelector('#screen-player:not([hidden])');
       const n = await page.$eval('#player-avatars button[data-id="zeroday"]', (b) => ({ disabled: b.disabled, text: b.textContent }));
       ok(`Null locked after ${done} levels, even with 500 points`, n.disabled && /10 levels/.test(n.text), n);
@@ -215,7 +215,7 @@ async function testNullGrandfathered() {
         progress: { points: 5, unlocked: ['trim_mint'], grantedKeys: [], activePowerups: {}, avatar: 'trim_mint' },
       });
       await page.click('#load-continue');
-      await page.click('#btn-level-2');
+      await page.$eval('#btn-level-2', (b) => b.click());   // hidden starter button (see 4e-2 UNLOCKS)
       await page.waitForSelector('#screen-player:not([hidden])');
       const n = await page.$eval('#player-avatars button[data-id="zeroday"]', (b) => b.disabled);
       ok(label, n === !open, n);
@@ -239,7 +239,7 @@ async function testNullUnlocksAfterAllTenLevels() {
       progress: { points: 5, unlocked: ['trim_mint'], grantedKeys: [], activePowerups: {}, avatar: 'trim_mint' },
     });
     await page.click('#load-continue');
-    await page.click('#btn-level-2');
+    await page.$eval('#btn-level-2', (b) => b.click());   // hidden starter button (see 4e-2 UNLOCKS)
     await page.waitForSelector('#screen-player:not([hidden])');
     const nullBtn = await page.$eval('#player-avatars button[data-id="zeroday"]', (b) => ({ disabled: b.disabled, lockNote: !!b.querySelector('.lock-note') }));
     ok('Zero Day unlocks once all 10 levels are finished (not a points check - only 5 points here)', !nullBtn.disabled && !nullBtn.lockNote, nullBtn);
@@ -254,7 +254,7 @@ async function testNullUnlocksAfterAllTenLevels() {
 async function testRacerPersistsAcrossReload() {
   console.log('The chosen racer is part of the one save slot and survives a reload');
   await withPage(async (page) => {
-    await page.click('#btn-level-2');
+    await page.$eval('#btn-level-2', (b) => b.click());   // hidden starter button (see 4e-2 UNLOCKS)
     await page.waitForSelector('#screen-player:not([hidden])');
     await page.click('#player-avatars button[data-id="bit"]');
     await page.click('#player-go');
@@ -269,7 +269,7 @@ async function testRacerPersistsAcrossReload() {
 async function testAvatarPicker360() {
   console.log('Avatar picker and welcome-back screen fit a 360px phone width');
   await withPage(async (page) => {
-    await page.click('#btn-level-2');
+    await page.$eval('#btn-level-2', (b) => b.click());   // hidden starter button (see 4e-2 UNLOCKS)
     await page.waitForSelector('#screen-player:not([hidden])');
     const r = await page.evaluate(() => {
       const vw = document.documentElement.clientWidth;

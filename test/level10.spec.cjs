@@ -182,8 +182,7 @@ async function testStartScreen() {
     const btn = await page.$('#btn-level-10');
     ok('Play button for Level 10 exists', !!btn);
     if (btn) {
-      const box = await btn.boundingBox();
-      ok('Level 10 button fits 360px', box && box.x >= 0 && box.x + box.width <= 360, box);
+      ok('Level 10 starter button stays hidden on the title (Continue and Pick a level start it)', !(await btn.isVisible()));
     }
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/title-level10-360.png` });
     await ctx.close();

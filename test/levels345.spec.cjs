@@ -160,10 +160,7 @@ async function testStartScreen() {
     for (const id of [3, 4, 5]) {
       const btn = await page.$(`#btn-level-${id}`);
       ok(`Play button for Level ${id} exists`, !!btn);
-      if (btn) {
-        const box = await btn.boundingBox();
-        ok(`Level ${id} button fits 360px`, box && box.x >= 0 && box.x + box.width <= 360, box);
-      }
+      if (btn) ok(`Level ${id} starter button stays hidden on the title (Continue and Pick a level start it)`, !(await btn.isVisible()));
     }
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/title-360.png` });
     await ctx.close();

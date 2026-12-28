@@ -53,7 +53,11 @@ async function testSpeedPersistence() {
     await page.reload();
     await page.waitForFunction(() => typeof Game !== 'undefined' && Progress);
     const restored = await page.evaluate(() => Game.speed);
-    ok('speed survives a reload', restored === 1.4, restored);
+    ok('speed survives a reload, snapped to the nearest named speed (Turbo, 1.3x)', restored === 1.3, restored);
+    const picked = await page.$$eval('#speed-title [role="radio"]', (bs) => bs.map((b) => [b.textContent, b.getAttribute('aria-checked')]));
+    ok('4 named speeds on the title, Turbo checked', picked.length === 4 && /Turbo/.test(picked[3][0]) && picked[3][1] === 'true', picked);
+    await page.click('#speed-title [role="radio"]:first-child');
+    ok('tapping Beginner sets 0.55x', await page.evaluate(() => Game.speed) === 0.55);
 
     await page.evaluate(() => Game.setSpeed(0.5));
     ok('speed clamps at the 0.5 floor', await page.evaluate(() => Game.speed) === 0.5);

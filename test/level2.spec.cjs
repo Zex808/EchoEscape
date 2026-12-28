@@ -118,8 +118,8 @@ async function testAutoSlow() {
 async function testLevel2EndToEnd() {
   console.log('Level 2 in the browser: name + racer, pause on panels, story, Python reveal, timer from run 2');
   await withPage(async (page) => {
-    ok('title has a Level 2 button', await page.isVisible('#btn-level-2'));
-    await page.click('#btn-level-2');
+    ok('title has a (hidden) Level 2 starter button', !!(await page.$('#btn-level-2')));
+    await page.$eval('#btn-level-2', (b) => b.click());   // hidden starter button (see 4e-2 UNLOCKS)
     await page.waitForSelector('#screen-player:not([hidden])');
     const avatars = await page.$$eval('#player-avatars button', (bs) => bs.map((b) => b.dataset.id));
     ok('player setup offers 6 racers', avatars.length === 6, avatars);
