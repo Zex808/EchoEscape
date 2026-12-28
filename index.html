@@ -253,7 +253,7 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
 .speed-pick { margin: 12px 0; }
 .speed-lbl { display: block; font-size: 14px; font-weight: 800; margin-bottom: 6px; }
 .speed-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-@media (max-width: 359px) { .speed-opts { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 380px) { .speed-opts { grid-template-columns: 1fr 1fr; } .speed-opt { min-height: 52px; } }
 .speed-opt {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   min-height: 64px; min-width: 0; padding: 6px 4px; font-size: 14px; line-height: 1.15;
@@ -392,7 +392,8 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
 /* Locked levels: greyed, dashed, with a padlock. Still focusable (aria-disabled, not disabled),
    so a tap or a screen reader can say WHY it is locked instead of doing nothing. */
 .lv-tile[aria-disabled="true"] { border-style: dashed; border-color: #4c5c55; color: var(--dim); background: #0b0f0d; cursor: not-allowed; }
-.lv-tile .lock { display: inline-block; width: 10px; height: 8px; margin-right: 6px; border-radius: 2px; background: currentColor; position: relative; vertical-align: 0; }
+.lv-tile { position: relative; }
+.lv-tile .lock { position: absolute; top: 12px; right: 12px; width: 10px; height: 8px; border-radius: 2px; background: currentColor; }
 .lv-tile .lock::before { content: ""; position: absolute; left: 1.5px; top: -6px; width: 7px; height: 7px; border: 2px solid currentColor; border-bottom: 0; border-radius: 5px 5px 0 0; box-sizing: border-box; }
 .lv-tile.next { box-shadow: 0 0 0 2px var(--mint), 0 0 14px rgba(52, 240, 164, 0.35); }
 .lv-tile.next small { color: var(--mint); }
