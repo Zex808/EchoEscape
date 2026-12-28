@@ -411,6 +411,146 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
 .bonus-menu summary::after { content: " \25BE"; }
 .bonus-menu[open] summary::after { content: " \25B4"; }
 .bonus-menu summary:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+/* ===================== BETA LOOK (phase 2) =====================
+   Calmer, sleeker surfaces on top of the same palette: softer glow, thin borders,
+   solid modern buttons (no dashed outlines), clear tinted panels on the title card,
+   livelier mode cards, reward cards with icons, and a question pop-up that fades in
+   with a racer peeking over its corner. Echo's art and the brand colours are untouched.
+   Everything that moves stops for players who ask their device for less motion. */
+:root {
+  --surface: #111a16;
+  --surface-2: #16221d;
+  --edge: rgba(185, 203, 194, 0.16);
+  --edge-mint: rgba(52, 240, 164, 0.32);
+  --mint-deep: #22C98A;
+}
+.card {
+  background: linear-gradient(180deg, rgba(18, 26, 22, 0.97), rgba(9, 13, 11, 0.97));
+  border: 1px solid var(--edge-mint); border-radius: 24px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 28px rgba(52, 240, 164, 0.07);
+}
+h1 { text-shadow: 0 0 10px rgba(0, 255, 136, 0.22); }
+.portrait { border-width: 1.5px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); }
+
+/* Buttons: a solid surface with a thin edge, a gentle press, and one mint gradient for the main action. */
+.btn {
+  background: var(--surface-2); border: 1px solid var(--edge); border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 8px rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.btn:hover:not(:disabled):not([aria-disabled="true"]) { border-color: rgba(52, 240, 164, 0.55); background-color: #1a2923; }
+.btn:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(1px) scale(0.985); }
+.btn.primary {
+  background: linear-gradient(180deg, #45F3B0, var(--mint-deep)); border-color: transparent; color: #04140c;
+  box-shadow: 0 6px 18px rgba(34, 201, 138, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #5AF6BB, #2AD596); border-color: transparent; }
+.btn.big { font-size: 20px; letter-spacing: 0.02em; }
+.btn.ghost { background: rgba(255, 255, 255, 0.035); border: 1px solid var(--edge); color: var(--ink); box-shadow: none; }
+.btn.icon { background: rgba(12, 18, 15, 0.92); border-color: var(--edge-mint); }
+.btn.slow[aria-pressed="true"], .pick.selected, .pick[aria-pressed="true"] { background: linear-gradient(180deg, #45F3B0, var(--mint-deep)); border-color: transparent; }
+.choice { border-color: rgba(52, 240, 164, 0.3); }
+.choice .key { border-width: 1.5px; }
+.choice.right { background: rgba(52, 240, 164, 0.14); border-color: var(--mint); }
+.lv-tile.next { box-shadow: 0 0 0 1.5px var(--mint), 0 0 16px rgba(52, 240, 164, 0.22); }
+.speed-opt { border-color: var(--edge); }
+.speed-opt[aria-checked="true"] { background: linear-gradient(180deg, #45F3B0, var(--mint-deep)); border-color: transparent; }
+.bonus-menu summary.btn { list-style: none; }
+.pill, .target-card, #coach { border-width: 1.5px; border-color: var(--edge-mint); }
+
+/* Title card: each block gets its own tinted panel, so they no longer run together. */
+#screen-title .how { background: rgba(52, 240, 164, 0.06); border: 1px solid rgba(52, 240, 164, 0.2); border-radius: 14px; padding: 10px 12px 6px 34px; margin: 0 0 10px; }
+#screen-title .example { background: rgba(143, 180, 255, 0.08); border: 1px solid rgba(143, 180, 255, 0.24); border-left: 4px solid var(--sky); border-radius: 14px; padding: 10px 12px; margin: 0 0 10px; }
+#screen-title .example span { color: var(--sky); }
+#screen-title .example code { background: rgba(143, 180, 255, 0.14); border-color: rgba(143, 180, 255, 0.4); }
+.tip { background: rgba(255, 194, 71, 0.07); border: 1px solid rgba(255, 194, 71, 0.24); border-radius: 14px; padding: 10px 12px; color: var(--ink); }
+.guest-note { background: rgba(255, 255, 255, 0.03); border: 1px solid var(--edge); border-left: 4px solid rgba(143, 180, 255, 0.6); border-radius: 12px; }
+
+/* Mode cards: Normal = straight speed lines, Swirls = a swirl of colour. Same words, now easy to tell apart. */
+[data-mode="normal"], .pick[data-id="normal"] {
+  background:
+    repeating-linear-gradient(105deg, transparent 0 18px, rgba(52, 240, 164, 0.09) 18px 20px),
+    linear-gradient(135deg, rgba(52, 240, 164, 0.16), rgba(10, 18, 15, 0.95) 70%);
+  border: 1px solid rgba(52, 240, 164, 0.35);
+}
+[data-mode="swirls"], .pick[data-id="swirls"] {
+  background:
+    radial-gradient(circle at 82% 18%, rgba(255, 138, 216, 0.34), transparent 42%),
+    radial-gradient(circle at 12% 90%, rgba(124, 247, 255, 0.22), transparent 45%),
+    conic-gradient(from 210deg at 78% 28%, rgba(192, 140, 255, 0.30), rgba(255, 138, 216, 0.18), rgba(124, 247, 255, 0.18), rgba(192, 140, 255, 0.30)),
+    #120d18;
+  background-size: 140% 140%, 140% 140%, 100% 100%, auto;
+  border: 1px solid rgba(255, 138, 216, 0.4);
+  animation: swirl-drift 9s ease-in-out infinite alternate;
+}
+@keyframes swirl-drift { to { background-position: 30% 20%, 70% 60%, 0 0, 0 0; } }
+[data-mode="normal"], [data-mode="swirls"], .pick[data-id="normal"], .pick[data-id="swirls"] { position: relative; color: var(--ink); min-height: 96px; }
+[data-mode] .avatar-name, .pick[data-id="normal"] > span:nth-child(2), .pick[data-id="swirls"] > span:nth-child(2) { font-size: 17px; }
+[data-mode] .pick-sub, .pick[data-id="normal"] .pick-sub, .pick[data-id="swirls"] .pick-sub { opacity: 0.92; }
+/* Picked: a bright ring and a tick in the corner, instead of a flat fill that hid the picture. */
+[data-mode][aria-pressed="true"], .pick.selected[data-id="normal"], .pick.selected[data-id="swirls"] { box-shadow: 0 0 0 2px var(--mint), 0 0 18px rgba(52, 240, 164, 0.3); color: var(--ink); }
+[data-mode="swirls"][aria-pressed="true"], .pick.selected[data-id="swirls"] { box-shadow: 0 0 0 2px #FF8AD8, 0 0 18px rgba(255, 138, 216, 0.35); }
+.pick.selected[data-id="normal"] { background:
+    repeating-linear-gradient(105deg, transparent 0 18px, rgba(52, 240, 164, 0.09) 18px 20px),
+    linear-gradient(135deg, rgba(52, 240, 164, 0.16), rgba(10, 18, 15, 0.95) 70%); }
+[data-mode][aria-pressed="true"]::after, .pick.selected[data-id="normal"]::after, .pick.selected[data-id="swirls"]::after {
+  content: "\2713"; position: absolute; top: 8px; right: 10px; width: 22px; height: 22px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--mint); color: #04140c; font: 900 13px/1 var(--sans);
+}
+[data-mode="swirls"][aria-pressed="true"]::after, .pick.selected[data-id="swirls"]::after { background: #FF8AD8; color: #1a0614; }
+.avatar-pick { border: 1px solid var(--edge); background: var(--surface); transition: transform 0.12s ease, box-shadow 0.15s ease; }
+.avatar-pick:active { transform: scale(0.985); }
+
+/* Rewards: a points counter with a bolt, colour orbs for trims, and power-up cards with icons. */
+.points-hero { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; padding: 10px 14px; border-radius: 16px; background: rgba(255, 194, 71, 0.07); border: 1px solid rgba(255, 194, 71, 0.25); }
+.points-hero svg { flex: none; color: var(--amber); filter: drop-shadow(0 0 6px rgba(255, 194, 71, 0.45)); }
+.points-hero b { font: 900 30px/1 var(--mono); color: var(--ink); }
+.points-hero span { color: var(--dim); font-weight: 700; }
+.points-hero.bump b { animation: bump 0.4s ease; }
+@keyframes bump { 40% { transform: scale(1.15); color: var(--amber); } }
+.reward-ico { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; }
+.orb { width: 14px; height: 14px; border-radius: 50%; background: var(--orb, var(--mint)); box-shadow: 0 0 8px var(--orb, var(--mint)); }
+.orb.rainbow { background: conic-gradient(#34F0A4, #5AB0FF, #C08CFF, #FF8AD8, #FFC247, #34F0A4); box-shadow: 0 0 8px rgba(192, 140, 255, 0.6); }
+.item-chip { gap: 8px; padding: 6px 12px 6px 8px; border: 1px solid var(--edge); background: var(--surface); }
+.item-chip.locked { opacity: 0.6; border-style: dashed; }
+.item-chip.locked .orb { filter: grayscale(1); box-shadow: none; }
+.item-chip.active { border-color: var(--edge-mint); box-shadow: 0 0 12px rgba(52, 240, 164, 0.22); }
+.item-chip.active .reward-ico svg { animation: glow 1.8s ease-in-out infinite; }
+@keyframes glow { 50% { filter: drop-shadow(0 0 6px currentColor); } }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 6px 0 12px; }
+.shop-card {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  padding: 12px 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--edge);
+}
+.shop-card .shop-ico { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: rgba(255, 255, 255, 0.04); color: var(--pc, var(--mint)); }
+.shop-card.can .shop-ico svg { animation: float 2.6s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-3px); } }
+.shop-card b { font-size: 16px; }
+.shop-card small { color: var(--dim); font-size: 12px; line-height: 1.3; }
+.shop-card .btn { width: 100%; min-height: 44px; font-size: 14px; padding: 6px 8px; }
+.shop-card.on { border-color: var(--edge-mint); box-shadow: 0 0 16px rgba(52, 240, 164, 0.2); }
+.need-bar { width: 100%; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+.need-bar i { display: block; height: 100%; background: var(--amber); border-radius: 3px; }
+
+/* Question pop-up: fades and lifts in, then a racer peeks over the top-right corner. */
+#screen-question { padding-top: 34px; }
+#screen-question .card { position: relative; animation: q-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes q-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+#q-kicker { padding-right: 72px; }
+.q-peek {
+  position: absolute; top: -30px; right: 18px; width: 62px; height: 62px; border-radius: 50%;
+  object-fit: cover; object-position: 50% 22%; background: #0b100e;
+  border: 2px solid rgba(52, 240, 164, 0.6); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  transform: rotate(-9deg); animation: peek 0.5s 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; pointer-events: none;
+}
+@keyframes peek { from { opacity: 0; transform: translateY(22px) rotate(0deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .avatar-pick { transition: none; }
+  .btn:active:not(:disabled), .avatar-pick:active { transform: none; }
+  [data-mode="swirls"], .pick[data-id="swirls"], .shop-card.can .shop-ico svg, .item-chip.active .reward-ico svg,
+  .points-hero.bump b, #screen-question .card, .q-peek { animation: none; }
+}
 </style>
 </head>
 <body>
@@ -464,7 +604,7 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
         <li>Catch a <b>1</b> to use a slot's value. Catch a <b>0</b> to skip it.</li>
       </ol>
       <p class="example"><span>Example</span>5 = 4 + 0 + 1, so catch <b class="nowrap"><code>1</code> <code>0</code> <code>1</code></b></p>
-      <p class="note">Tap a lane or press the &larr; &rarr; keys to move Echo. Mistakes are OK: the race never ends early and every gate opens.</p>
+      <p class="note tip">Tap a lane or press the &larr; &rarr; keys to move Echo. Mistakes are OK: the race never ends early and every gate opens.</p>
       <p class="guest-note">Guest progress: <b id="title-points"><span id="points-total">0</span> points</b>, saved on this device only. <span id="title-sync-note"></span></p>
       <div class="speed-pick">
         <span class="speed-lbl" id="speed-title-lbl">Race speed</span>
@@ -521,11 +661,11 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
       <p class="kicker">My rewards</p>
       <h2 id="inv-h">Points &amp; power-ups</h2>
       <p class="guest-note">This is local guest progress stored in this browser's storage. To sync points and rewards to a real signed-in account across devices, the game would need a backend (an account server + API) to call instead of <code>localStorage</code> &mdash; there isn't one yet.</p>
-      <p><b><span id="inv-points">0</span> points</b></p>
-      <h3>Unlocked trims</h3>
+      <p class="points-hero" id="inv-points-hero"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" fill="currentColor"/></svg><b id="inv-points">0</b><span>points</span></p>
+      <h3>Echo trims</h3>
       <div class="inventory" id="inv-items"></div>
       <h3>Power-ups</h3>
-      <div class="inventory" id="inv-shop"></div>
+      <div class="shop-grid" id="inv-shop"></div>
       <h3>Active now</h3>
       <div class="inventory" id="inv-active"></div>
       <p class="note" id="inv-none" hidden>No power-ups active right now.</p>
@@ -537,6 +677,8 @@ code { font-family: var(--mono); font-weight: 800; background: #10241b; border: 
     <div class="card" role="dialog" aria-modal="true" aria-labelledby="q-kicker q-prompt">
       <div class="q-head">
         <img id="img-kali" class="portrait kali" width="96" height="120" hidden alt="Kali, a friendly blue dragon with glowing green wings and a black hoodie that says KALI">
+        <!-- A racer peeking over the corner of the pop-up. Decoration only, so screen readers skip it. -->
+        <img id="q-peek" class="q-peek" width="62" height="62" alt="" aria-hidden="true" hidden>
         <div>
           <p class="kicker" id="q-kicker"></p>
           <h2 id="q-prompt"></h2>
@@ -2181,6 +2323,14 @@ const REWARDS = {
   powerup_rush: { kind: 'powerup', name: 'Rush', cost: 80, earn: 'Buy for 80 points.', effect: '+15% race speed, stacked on top of your speed setting.', duration: '20 seconds of racing' },
   powerup_clock: { kind: 'powerup', name: 'Extra Time', cost: 50, earn: 'Buy for 50 points.', effect: 'Adds 5 seconds to the clock the moment your next race starts.', duration: '1 use, then it is gone' },
 };
+
+// Little pictures for the rewards screen. Fixed strings written here, never built from saved data.
+const REWARD_ICONS = {
+  powerup_shield: '<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3z" fill="currentColor" opacity="0.25"/><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  powerup_rush: '<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M3 7h6M2 12h6M3 17h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.6"/><path d="M14 2 8 13h5l-1 9 7-12h-5l1-8z" fill="currentColor"/></svg>',
+  powerup_clock: '<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="currentColor" opacity="0.2"/><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l3 2M10 2h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>',
+};
+const REWARD_COLOURS = { powerup_shield: '#8FB4FF', powerup_rush: '#FFC247', powerup_clock: '#34F0A4', trim_mint: '#34F0A4', trim_blue: '#5AB0FF', trim_violet: '#C08CFF', trim_gold: '#FFC247' };
 
 /* ===================== 4c. PROGRESS =====================
    Guest progress, saved on THIS device only (localStorage). There is no account
@@ -4369,6 +4519,12 @@ const UI = {
   showQuestion(q, gate, onDone) {
     const isKali = gate.kind === 'kali';
     $('img-kali').hidden = !isKali;
+    // A racer who is not you peeks in from the corner (a different one each gate). Zero Day never
+    // peeks: his picture only shows once he is unlocked, on the racer screen.
+    const pool = ['echo', 'bit', 'sprout', 'alder'].filter((c) => c !== (Player.data && Player.data.character) && !(isKali && c === 'kali'));
+    const peek = pool[(gate.number || 0) % pool.length];
+    $('q-peek').hidden = !(peek && this.assets[peek]);
+    if (peek && this.assets[peek]) $('q-peek').src = this.assets[peek];
     $('q-kicker').textContent = gate.kicker || (isKali ? "Kali's safety checkpoint" : `Gate ${gate.number}`);
     $('q-prompt').textContent = q.prompt;
     $('q-hint').textContent = (q.hintBy || 'Echo') + ' says: ' + q.hint; $('q-hint').hidden = true;
@@ -4461,9 +4617,8 @@ const UI = {
   appendRewardChip(container, id, { active }) {
     const r = REWARDS[id]; if (!r) return;
     const chip = document.createElement('span'); chip.className = 'item-chip' + (active ? ' active' : '');
-    const dot = document.createElement('span'); dot.className = 'dot'; dot.setAttribute('aria-hidden', 'true');
     const label = document.createElement('span'); label.textContent = r.name;
-    chip.append(dot, label);
+    chip.append(this.rewardIcon(id), label);
     if (active && typeof Progress.data.activePowerups[id] === 'number' && r.duration === '20 seconds of racing') {
       const time = document.createElement('time'); time.textContent = Math.ceil(Progress.data.activePowerups[id]) + 's'; chip.append(time);
     }
@@ -4527,21 +4682,51 @@ const UI = {
     }
   },
 
+  // A small picture for one reward: a colour orb for a trim, an icon for a power-up.
+  rewardIcon(id) {
+    const wrap = document.createElement('span'); wrap.className = 'reward-ico'; wrap.setAttribute('aria-hidden', 'true');
+    if (REWARD_ICONS[id]) { wrap.innerHTML = REWARD_ICONS[id]; wrap.style.color = REWARD_COLOURS[id]; }
+    else { const orb = document.createElement('span'); orb.className = 'orb' + (id === 'trim_rainbow' ? ' rainbow' : ''); if (REWARD_COLOURS[id]) orb.style.setProperty('--orb', REWARD_COLOURS[id]); wrap.append(orb); }
+    return wrap;
+  },
   renderInventory() {
-    $('inv-points').textContent = Progress.data.points;
+    const pts = Progress.data.points, hero = $('inv-points-hero');
+    if ($('inv-points').textContent !== String(pts)) { hero.classList.remove('bump'); void hero.offsetWidth; hero.classList.add('bump'); }
+    $('inv-points').textContent = pts;
+    // Trims: the ones you have, then any still to unlock (dimmed, with what unlocks them).
     const items = $('inv-items'); items.textContent = '';
     for (const id of Progress.data.unlocked) this.appendRewardChip(items, id, { active: false });
+    for (const [id, r] of Object.entries(REWARDS)) {
+      if (r.kind !== 'cosmetic' || Progress.isUnlocked(id) || r.cost <= 0) continue;
+      const chip = document.createElement('span'); chip.className = 'item-chip locked';
+      const label = document.createElement('span'); label.textContent = `${r.name}: at ${r.cost} points`;
+      chip.append(this.rewardIcon(id), label); items.append(chip);
+    }
 
+    // Power-ups: one card each, with its picture, what it does, and a Buy button (or how far to go).
     const shop = $('inv-shop'); shop.textContent = '';
     for (const [id, r] of Object.entries(REWARDS)) {
       if (r.kind !== 'powerup') continue;
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn item-chip';
-      const active = Progress.hasActive(id);
-      b.disabled = active || !Progress.canAfford(id);
+      const active = Progress.hasActive(id), can = !active && Progress.canAfford(id);
+      const card = document.createElement('div'); card.className = 'shop-card' + (active ? ' on' : can ? ' can' : '');
+      const ico = document.createElement('span'); ico.className = 'shop-ico'; ico.setAttribute('aria-hidden', 'true');
+      ico.innerHTML = REWARD_ICONS[id] || ''; ico.style.setProperty('--pc', REWARD_COLOURS[id] || 'var(--mint)');
+      const name = document.createElement('b'); name.textContent = r.name;
+      const what = document.createElement('small'); what.textContent = r.effect;
+      card.append(ico, name, what);
+      if (!active && !can) {
+        const bar = document.createElement('span'); bar.className = 'need-bar'; bar.setAttribute('aria-hidden', 'true');
+        const fill = document.createElement('i'); fill.style.width = Math.min(100, Math.round((pts / r.cost) * 100)) + '%'; bar.append(fill);
+        card.append(bar);
+      }
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (can ? ' primary' : '');
+      b.disabled = !can;
       b.title = `${r.effect} Lasts: ${r.duration}.`;
-      b.textContent = active ? `${r.name} (active)` : `${r.name} - ${r.cost} pts`;
-      b.addEventListener('click', () => { if (Progress.spend(id)) this.renderInventory(); });
-      shop.append(b);
+      b.textContent = active ? 'Active now' : can ? `Buy for ${r.cost} pts` : `Need ${r.cost - pts} more pts`;
+      b.setAttribute('aria-label', active ? `${r.name} is active` : can ? `Buy ${r.name} for ${r.cost} points. ${r.effect}` : `${r.name} costs ${r.cost} points. You need ${r.cost - pts} more.`);
+      b.addEventListener('click', () => { if (Progress.spend(id)) { Sound.play('reward'); this.renderInventory(); } });
+      card.append(b);
+      shop.append(card);
     }
 
     const active = $('inv-active'); active.textContent = '';
