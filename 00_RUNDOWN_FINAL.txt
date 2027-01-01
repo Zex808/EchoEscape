@@ -2,7 +2,7 @@ SAVEBOTS LEVEL 1 - FINAL PACK FOR EMO - EVERYTHING HE NEEDS THUS FAR
 Echo's Binary Race - Plan, Plan, Plan, Then Fable
 
 ART - ALL LOCKED:
-1. Echo Hero - 01_Echo_hero.webp - gunmetal robot, black hoodie ECHO neon green, H Si Au badges, rainbow sleeve, code eyes, beanie, headphones. DO NOT REDESIGN.
+1. Echo Hero - 01_Echo_hero.webp - gunmetal robot, black hoodie ECHO neon green, H Si Au badges, plain sleeves (no patch), code eyes, beanie, headphones. DO NOT REDESIGN.
 2. Background - 02_Background_track.webp - black #0c0a09, starfield nebula purple/blue, 2 comets, binary rain more opaque, electric neon green 3-lane track with circuit lines, mint gate. ONE WORLD ONLY.
 3. Kali Final - 03_Kali_final.webp - BLUE dragon, rounder cuter face, larger smile, binary in eyes SOFT not distracting, NO beanie, extra row of horns on top + 2 side horns, wings slightly bigger with neon green glow (glow can be CSS/sprite glow in code), black hoodie with OA circuit design in glowing green, KALI neon green, left arm patch = Rasta alien (red yellow green) like Alienware alien emoji, faded bottom. DO NOT INVENT ANOTHER KALI. USE THIS ONE.
 
