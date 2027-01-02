@@ -1,6 +1,6 @@
 Build Level 1 'Echo's Binary Race' as single-file HTML5 game for kids 7-12. Use attached 3 images as references: Echo, Background, Kali final. Do not redesign any of them.
 
-ECHO: gunmetal robot, black hoodie ECHO neon green, H Si Au badges, rainbow sleeve, code eyes.
+ECHO: gunmetal robot, black hoodie ECHO neon green, H Si Au badges, plain sleeves (no patch), code eyes.
 BACKGROUND: black #0c0a09, starfield nebula, 2 comets, binary rain more opaque, electric neon green 3-lane track, mint gate.
 KALI: blue dragon, rounder face, larger smile, soft binary eyes, no beanie, extra horns, bigger glowing wings (glow via CSS), black hoodie with OA circuit design, KALI neon green, Rasta alien patch on left arm.
 

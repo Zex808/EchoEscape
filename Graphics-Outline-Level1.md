@@ -4,7 +4,7 @@ Rule: One world, one Echo, no redesigns. If it's not in this list, we don't make
 
 1. CHARACTERS
 A. ECHO - LOCKED, DO NOT REDESIGN
-- Echo Hero Portrait: full bust, black hoodie ECHO neon green, H Si Au badges, rainbow sleeve, beanie, headphones, code eyes, holding laptop. [DONE - in repo]
+- Echo Hero Portrait: full bust, black hoodie ECHO neon green, H Si Au badges, plain sleeves (no patch), beanie, headphones, code eyes, holding laptop. [DONE - in repo]
 - Echo In-Game Sprite: small robot, same outfit, side view, for race track. Poses: idle bob, lean left, lean right, shake (wrong), jump (win)
 - Echo Icon: small face icon for UI, score, Bolt Points
 

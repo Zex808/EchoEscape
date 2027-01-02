@@ -1,6 +1,6 @@
 Build Level 1 'Echo's Binary Race' as single-file HTML5 game for kids 7-12. Use attached Echo image + background image as references. Do not redesign Echo.
 
-CHARACTER ECHO: small robot, gunmetal metal, green code eyes, black beanie, headphones, black hoodie with ECHO in neon green, H Si Au badges, rainbow sleeve.
+CHARACTER ECHO: small robot, gunmetal metal, green code eyes, black beanie, headphones, black hoodie with ECHO in neon green, H Si Au badges, plain sleeves (no patch).
 
 BACKGROUND: deep black #0c0a09, starfield nebula purple/blue, 2 comets, binary rain more opaque, electric neon green 3-lane track with circuit lines, mint gate.
 
